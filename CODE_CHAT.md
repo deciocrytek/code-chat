@@ -63,4 +63,4 @@ pnpm run i18n:check
 (cd apps/mobile/android && T3CODE_ANDROID_PERSONAL_BUILD=1 ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a)
 ```
 
-Full build, verification, Google Drive delivery, and upstream update steps live in [docs/code-chat/RELEASING.md](./docs/code-chat/RELEASING.md).
+Full build, verification, Google Drive delivery (always share the `https://drive.google.com/file/d/<ITEM_ID>/view` link instead of a local file path), and upstream update steps live in [docs/code-chat/RELEASING.md](./docs/code-chat/RELEASING.md).

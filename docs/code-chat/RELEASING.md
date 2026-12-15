@@ -83,7 +83,7 @@ Install the release APK with `adb install -r`, smoke-test the changed feature ag
 
 ## 5. Deliver to Google Drive
 
-Copy the verified APK with the versioned filename and confirm byte-for-byte SHA-256 + Drive sync:
+Copy the verified APK with the versioned filename, confirm byte-for-byte SHA-256 + Drive sync, and share the **Google Drive link** (never a local Mac `file://` path) so Derek can tap and install it straight from his phone:
 
 ```bash
 VERSION=$(node -p "require('./apps/mobile/assets/code-chat/release.json').version")
@@ -92,8 +92,11 @@ DST="/Users/macbook/Library/CloudStorage/GoogleDrive-YOUR_ACCOUNT/My Drive/Code-
 
 cp "$SRC" "$DST"
 shasum -a 256 "$SRC" "$DST"
-xattr -p "com.google.drivefs.item-id#S" "$DST"
+ITEM_ID=$(xattr -p "com.google.drivefs.item-id#S" "$DST")
+echo "https://drive.google.com/file/d/${ITEM_ID}/view"
 ```
+
+Always reply to Derek with the `https://drive.google.com/file/d/${ITEM_ID}/view` link (not the local filesystem path).
 
 ---
 
