@@ -4,7 +4,7 @@ Personal Android-focused fork of [T3 Code](https://github.com/pingdotgg/t3code),
 
 - **App Name:** Code Chat
 - **Android Package:** `com.decio.codechat`
-- **Current Release:** `2.6.12` (`versionCode: 12`)
+- **Current Release:** `2.6.13` (`versionCode: 13`)
 - **Branch:** `android/conversation`
 - **GitHub Fork (`origin`):** `https://github.com/deciocrytek/t3code`
 - **Upstream (`upstream`):** `https://github.com/pingdotgg/t3code`

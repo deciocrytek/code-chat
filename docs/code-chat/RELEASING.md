@@ -4,6 +4,7 @@ This guide covers the personal Android release workflow for **Code Chat** (`com.
 
 ## Prerequisites (Local Machine)
 
+- Local `.env` at the repo root with public T3 Connect relay & Clerk config (`cp .env.example .env` — required so T3 Connect sign-in works; `withCodeChatPersonalBuild.cjs` fails the build if missing).
 - Release keystore and password stored **outside the repo** (never committed):
   - `~/.android/codechat-release.jks`
   - `~/.android/codechat-release.password`
@@ -65,6 +66,7 @@ Verify alignment, signature, package ID, version, and ABI:
 ~/Library/Android/sdk/build-tools/*/zipalign -c -v 4 apps/mobile/android/app/build/outputs/apk/release/app-release.apk | tail -n 5
 ~/Library/Android/sdk/build-tools/*/apksigner verify --print-certs apps/mobile/android/app/build/outputs/apk/release/app-release.apk
 ~/Library/Android/sdk/build-tools/*/aapt2 dump badging apps/mobile/android/app/build/outputs/apk/release/app-release.apk | grep -E "^(package:|native-code:|application-label:)"
+unzip -p apps/mobile/android/app/build/outputs/apk/release/app-release.apk assets/app.config | node -e 'const c = JSON.parse(require("fs").readFileSync(0, "utf8")).extra; console.log({ relay: c.relay, clerk: c.clerk }); if (typeof c.relay?.url !== "string" || typeof c.clerk?.publishableKey !== "string" || typeof c.clerk?.jwtTemplate !== "string") process.exit(1);'
 ```
 
 ---

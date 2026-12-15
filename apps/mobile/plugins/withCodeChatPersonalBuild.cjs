@@ -101,7 +101,33 @@ function withReleaseSigning(config) {
   });
 }
 
+function assertT3ConnectConfigured(config) {
+  const missing = [];
+  if (typeof config.extra?.relay?.url !== "string" || !config.extra.relay.url.trim()) {
+    missing.push("T3CODE_RELAY_URL");
+  }
+  if (
+    typeof config.extra?.clerk?.publishableKey !== "string" ||
+    !config.extra.clerk.publishableKey.trim()
+  ) {
+    missing.push("T3CODE_CLERK_PUBLISHABLE_KEY");
+  }
+  if (
+    typeof config.extra?.clerk?.jwtTemplate !== "string" ||
+    !config.extra.clerk.jwtTemplate.trim()
+  ) {
+    missing.push("T3CODE_CLERK_JWT_TEMPLATE");
+  }
+  if (missing.length > 0) {
+    throw new Error(
+      `withCodeChatPersonalBuild: missing T3 Connect config (${missing.join(", ")}). ` +
+        `Copy .env.example to .env at the repo root before building Code Chat.`,
+    );
+  }
+}
+
 module.exports = function withCodeChatPersonalBuild(config) {
   if (process.env.T3CODE_ANDROID_PERSONAL_BUILD !== "1") return config;
+  assertT3ConnectConfigured(config);
   return withReleaseSigning(withIcon(withIdentity(config)));
 };

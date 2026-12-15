@@ -2,6 +2,12 @@
 
 All notable changes to the personal Android **Code Chat** fork (`com.decio.codechat`) on top of upstream `pingdotgg/t3code`.
 
+## [2.6.13] - 2026-12-15
+
+### Fixed
+
+- **T3 Connect cloud relay & sign-in config** (`withCodeChatPersonalBuild.cjs`, `RELEASING.md`): Restored the public T3 Connect relay URL and Clerk sign-in config (`cp .env.example .env`) that were accidentally omitted when `2.6.12` was built (which caused the app to stay stuck on "This device is still loading its T3 Connect sign-in"), and added a build-time guard so personal builds fail immediately if T3 Connect config is ever missing.
+
 ## [2.6.12] - 2026-12-15
 
 ### Changed
