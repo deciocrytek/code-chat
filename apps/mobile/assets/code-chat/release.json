@@ -1,7 +1,7 @@
 {
   "appName": "Code Chat",
-  "version": "2.6.11",
-  "versionCode": 11,
+  "version": "2.6.12",
+  "versionCode": 12,
   "iconBackground": "#FFFFFF",
   "keystore": "~/.android/codechat-release.jks",
   "keystorePasswordFile": "~/.android/codechat-release.password",

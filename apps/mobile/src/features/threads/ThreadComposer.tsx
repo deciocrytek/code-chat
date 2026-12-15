@@ -910,22 +910,34 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         paddingBottom: (props.bottomInset ?? 0) + THREAD_COMPOSER_BOTTOM_GUTTER,
       }}
     >
-      {/* Use a plain View: Reanimated Animated.View drops experimental_backgroundImage on Android. */}
-      <View
-        className={
-          Platform.OS === "android"
-            ? "absolute inset-0"
-            : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
-        }
-        style={
-          Platform.OS === "android"
-            ? {
-                experimental_backgroundImage: `linear-gradient(to bottom, transparent 0%, transparent 28%, ${themeColorWithAlpha(composerPanel, 0.74)} 70%, ${composerPanel} 100%)`,
-              }
-            : undefined
-        }
-        pointerEvents="none"
-      />
+      {/* Use plain Views: Reanimated Animated.View drops experimental_backgroundImage on Android.
+        Keep the soft fade across the top half of the pill and switch to solid background by its
+        vertical midpoint so scrolled content never peeks out below the bar. */}
+      {Platform.OS === "android" ? (
+        <>
+          <View
+            className="absolute left-0 right-0 top-0"
+            style={{
+              height: 30,
+              experimental_backgroundImage: `linear-gradient(to bottom, transparent 0%, ${themeColorWithAlpha(composerPanel, 0.28)} 35%, ${themeColorWithAlpha(composerPanel, 0.76)} 70%, ${composerPanel} 100%)`,
+            }}
+            pointerEvents="none"
+          />
+          <View
+            className="absolute bottom-0 left-0 right-0"
+            style={{
+              top: 29,
+              backgroundColor: composerPanel,
+            }}
+            pointerEvents="none"
+          />
+        </>
+      ) : (
+        <View
+          className="absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
+          pointerEvents="none"
+        />
+      )}
       <View
         className="relative w-full self-center"
         style={{ maxWidth: props.contentMaxWidth, overflow: "visible" }}

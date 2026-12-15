@@ -2,6 +2,12 @@
 
 All notable changes to the personal Android **Code Chat** fork (`com.decio.codechat`) on top of upstream `pingdotgg/t3code`.
 
+## [2.6.12] - 2026-12-15
+
+### Changed
+
+- **Bottom composer fade mask** (`ThreadComposer.tsx`): Adjusted the Android bottom backdrop fade to finish smoothly at the vertical midpoint of the "Ask anything" bar and remain solid background color below it, preventing scrolled content from peeking out underneath the bar.
+
 ## [2.6.11] - 2026-12-15
 
 ### Added

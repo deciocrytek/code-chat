@@ -27,13 +27,12 @@ Keep `docs/code-chat/CHANGELOG.md` and `CODE_CHAT.md` up to date.
 
 ## 2. Run Automated Checks
 
-From `apps/mobile/`:
+From the repository root (`~/decio/t3code`):
 
 ```bash
-pnpm exec vp fmt --check
-pnpm exec vp check
+pnpm exec effect-tsgo vp check
 pnpm run i18n:check
-pnpm exec vp test run
+(cd apps/mobile && pnpm exec vp test run)
 ```
 
 ---
@@ -51,7 +50,10 @@ Then build the release APK:
 
 ```bash
 cd apps/mobile/android
-T3CODE_ANDROID_PERSONAL_BUILD=1 ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a
+JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" \
+ANDROID_HOME="$HOME/Library/Android/sdk" \
+T3CODE_ANDROID_PERSONAL_BUILD=1 \
+./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a
 ```
 
 Output APK:

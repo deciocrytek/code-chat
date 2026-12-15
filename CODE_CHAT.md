@@ -4,7 +4,7 @@ Personal Android-focused fork of [T3 Code](https://github.com/pingdotgg/t3code),
 
 - **App Name:** Code Chat
 - **Android Package:** `com.decio.codechat`
-- **Current Release:** `2.6.11` (`versionCode: 11`)
+- **Current Release:** `2.6.12` (`versionCode: 12`)
 - **Branch:** `android/conversation`
 - **GitHub Fork (`origin`):** `https://github.com/deciocrytek/t3code`
 - **Upstream (`upstream`):** `https://github.com/pingdotgg/t3code`
@@ -48,19 +48,19 @@ t3code/
 
 ## Quick Commands
 
-Run from `apps/mobile/`:
+Run from the repository root (`~/decio/t3code`):
 
 ```bash
-# Typecheck, lint, i18n, and unit tests
-pnpm exec vp check
+# Typecheck, lint, i18n, and mobile unit tests
+pnpm exec effect-tsgo vp check
 pnpm run i18n:check
-pnpm exec vp test run
+(cd apps/mobile && pnpm exec vp test run)
 
 # Regenerate Android native project (only needed after native/plugin/version changes)
-T3CODE_ANDROID_PERSONAL_BUILD=1 pnpm exec expo prebuild --platform android --clean
+(cd apps/mobile && T3CODE_ANDROID_PERSONAL_BUILD=1 pnpm exec expo prebuild --platform android --clean)
 
 # Build signed ARM64 release APK
-cd android && T3CODE_ANDROID_PERSONAL_BUILD=1 ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a
+(cd apps/mobile/android && T3CODE_ANDROID_PERSONAL_BUILD=1 ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a)
 ```
 
 Full build, verification, Google Drive delivery, and upstream update steps live in [docs/code-chat/RELEASING.md](./docs/code-chat/RELEASING.md).
