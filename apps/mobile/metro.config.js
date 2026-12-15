@@ -36,6 +36,15 @@ config.resolver = {
     "@t3tools/mobile-device-stream": generatedDeviceStreamRoot,
     "@t3tools/mobile-preview-stream": generatedPreviewStreamRoot,
   },
+  resolveRequest: (context, moduleName, platform) => {
+    if (platform === "android" && moduleName === "expo-haptics") {
+      return {
+        type: "sourceFile",
+        filePath: path.join(__dirname, "src", "lib", "noopHaptics.android.ts"),
+      };
+    }
+    return context.resolveRequest(context, moduleName, platform);
+  },
 };
 
 async function writeFileIfChanged(filePath, contents) {

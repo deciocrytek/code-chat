@@ -282,6 +282,7 @@ export function SettingsVoiceRouteScreen() {
         contentContainerClassName="gap-3 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
+        {Platform.OS === "android" ? <ReadAloudSection /> : null}
         <SettingsSection>
           <SettingsSwitchRow
             label={gt`Enable dictation`}
@@ -378,7 +379,11 @@ export function SettingsVoiceRouteScreen() {
           <ListRow
             icon="slider.horizontal.3"
             label={gt`Advanced`}
-            description={gt`Models, cloud providers, microphones, and read aloud`}
+            description={
+              Platform.OS === "android"
+                ? gt`Models, cloud providers, and microphones`
+                : gt`Models, cloud providers, microphones, and read aloud`
+            }
             onPress={() => navigation.navigate("SettingsVoiceAdvanced")}
           />
         </SettingsSection>
@@ -494,7 +499,7 @@ export function SettingsVoiceAdvancedRouteScreen() {
             );
           })}
         </SettingsSection>
-        <ReadAloudSection />
+        {Platform.OS !== "android" ? <ReadAloudSection /> : null}
       </ScrollView>
     </SettingsScreen>
   );

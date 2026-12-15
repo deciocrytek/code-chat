@@ -8071,7 +8071,13 @@
   "82aeb2358dc16045": ["Esperando a ", ["groups"]],
   "1bd9dfcadea4c554": ["Ejecutando ", ["groups"]],
   "5caab9cd43475707": ["Esperándote · ", ["kind"]],
-  "ece450a743ee54dc": ["Esperándote · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Esperándote · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Te necesita",
   "94d9357656f20c22": ["Esperándote · ", ["tasks"]],
   "d0a56145cb89b208": "Esperando a un subagente",
@@ -11086,6 +11092,15 @@
   "a1a79b14515e8dba": "No se pudo cargar este vídeo. Revisa la conexión e inténtalo de nuevo.",
   "df9802dc2391f80d": "No se pudo abrir el vídeo",
   "1f38fd1449f594cc": "No se pudo cargar ni reproducir este vídeo. Revisa la conexión o mantén pulsado el vídeo para guardar o compartir el original.",
+  "8aa7bce1a1013891": "Code Chat",
+  "ffa8fb0b937b12d6": "Waiting for your approval",
+  "cc1757e88a8e6d3a": "Has a question for you",
+  "fe7753fa09bbc077": "Plan ready for your review",
+  "0cc4486aa56cdaf1": "Agent hit an error",
+  "4b60a3a8f5621c06": "Finished replying",
+  "511a46fda66787df": "1 agent working",
+  "7a6b3d1db8d31f84": [["count"], " agents working"],
+  "4944edd11d5d225e": "Listening for agent updates",
   "25d449961765212f": "No se pudieron leer los permisos de notificaciones.",
   "e2609c7786505d7f": "No se pudieron solicitar los permisos de notificaciones.",
   "6a23e2b2e563f467": "Alertas de agentes",
@@ -12087,6 +12102,11 @@
   ],
   "ef321515d35aa916": "Instala una compilación más reciente de la app para activar las notificaciones",
   "a4003c18149ab034": "Las notificaciones de agentes no están disponibles en esta plataforma.",
+  "be8ca5dc75ba3f73": "Notifications are working on this phone.",
+  "ba70225eae951a69": "Alerts on this phone when an agent replies, needs approval, or hits an error.",
+  "98c8903ee5320128": "Keep active in background",
+  "49c05e2b6db7e76c": "Shows a quiet status bar notification so alerts still arrive when you switch apps or lock your phone.",
+  "caa9a6c08f0483d7": "Send test notification",
   "5446e5374cd0f737": "Buscar licencias de código abierto",
   "4a80e125de9c47ab": "Borrar búsqueda de paquetes",
   "3b9f6d1b64931317": "Abre el sitio web del proyecto",
@@ -12598,6 +12618,7 @@
   "5ed58f4bd714f5b2": "No se pudo guardar la tarea en la bandeja de salida.",
   "e5a6480346fec1d3": "Elige una rama base antes de crear un worktree.",
   "b36dbdd5a03a16ad": "Espera a que termine de importarse el contenido compartido.",
+  "d3e75d1052613c4e": "¿En qué puedo ayudarte?",
   "e6c73e602ae27cbf": "Abre el selector de proyectos",
   "55c1f1fbda09abfe": ["Proyecto: ", ["project"]],
   "38b8880647a409b9": "Cambia a un worktree nuevo",
@@ -12714,6 +12735,7 @@
   "9b670a4e1fb62e4a": "Quita algo de texto o un adjunto y vuelve a pegar.",
   "3731005840e1f431": "Detener agente",
   "80391d61ed9e0839": "Reanudar hilo",
+  "cdd20974b764ac9f": "Leer en voz alta la última respuesta y las siguientes",
   "c19358bac32e58e8": "Esta conexión no puede controlar esta tarea. Aún puedes editar tu borrador.",
   "9c285087ff3b7120": "Editar tarea",
   "2269639b96d04225": "No se pudo iniciar la tarea",
@@ -13626,7 +13648,14 @@
   "9f93cd2411723c4a": "Mantén pulsado un hilo. Elige «Más» → «Añadir al grupo» o, si ya está agrupado, «Más» → «Grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "3842b7c563d94e76": "Mantén pulsado un hilo. En «Más» y luego «Organizar» si aparece, elige «Añadir al grupo» o «Mover al grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " hilo"], "other": [["shown"], " hilos"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " hilo"],
+        "other": [["shown"], " hilos"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
   "3e9a8eef15d24479": "Muestra los hilos del grupo.",
@@ -13742,6 +13771,7 @@
   "49c5e715b09877f2": ["Velocidad de reproducción: ", ["speed"], "×"],
   "60170ec8d73e9796": "Velocidad de reproducción",
   "88e63f144acff25e": "Dejar de leer",
+  "8636579672c72cac": "Lectura de nuevas respuestas activada",
   "912fdb97fe4427d7": "Cancelar la generación de voz",
   "09b131a81b2a523b": "No se pudo iniciar sesión con OpenRouter. Inténtalo de nuevo.",
   "02157f2744ed96c4": "OpenRouter no aceptó este inicio de sesión. Vuelve a iniciar sesión.",

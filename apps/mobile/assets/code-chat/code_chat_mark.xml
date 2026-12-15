@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Back pill (soft silver-gray) -->
+    <path
+        android:fillColor="#D4D4D8"
+        android:pathData="M41.5,31 H50.5 A13.5,13.5 0 0,1 64,44.5 A13.5,13.5 0 0,1 50.5,58 H41.5 A13.5,13.5 0 0,1 28,44.5 A13.5,13.5 0 0,1 41.5,31 Z" />
+    <!-- Front pill (jet black) -->
+    <path
+        android:fillColor="#09090B"
+        android:pathData="M57.5,48 H65.5 A14.5,14.5 0 0,1 80,62.5 A14.5,14.5 0 0,1 65.5,77 H57.5 A14.5,14.5 0 0,1 43,62.5 A14.5,14.5 0 0,1 57.5,48 Z" />
+    <!-- Prompt chevron -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M58.5,57.5 L65.5,62.5 L58.5,67.5" />
+</vector>

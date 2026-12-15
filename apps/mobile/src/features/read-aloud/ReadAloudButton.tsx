@@ -1,10 +1,13 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useGT } from "gt-react-native";
-import { Pressable } from "react-native";
+import { Platform, Pressable } from "react-native";
+import Animated from "react-native-reanimated";
+import { useAndroidPressMotion } from "../../components/ui/androidPressMotion";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import * as Dialog from "../../components/ui/Dialog";
 import { readAloudButtonAction, type ReadAloudHighlight } from "@t3tools/client-runtime/read-aloud";
 import { readAloudController, warmReadAloud } from "./playback";
+import { stopListening, useConversationListening } from "./conversationListening";
 import { useReadAloudSettings } from "./useReadAloudSettings";
 
 /**
@@ -36,15 +39,15 @@ export function ReadAloudButton({
   iconSize: number;
 }) {
   const settings = useReadAloudSettings();
-  const state = useSyncExternalStore(
-    readAloudController.subscribe,
-    readAloudController.getSnapshot,
+  // Other answers should not re-render when this player starts, pauses, or finishes.
+  const action = useSyncExternalStore(readAloudController.subscribe, () =>
+    readAloudButtonAction(readAloudController.getSnapshot(), id),
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Loading the environment's local model while replies are on screen hides its startup from the first click.
   useEffect(() => warmReadAloud(settings), [settings]);
   const gt = useGT();
+  const pressMotion = useAndroidPressMotion(0.84);
   if (settings.provider === "off") return null;
-  const action = readAloudButtonAction(state, id);
   const reading = action !== "read";
   const label =
     action === "cancel"
@@ -59,19 +62,86 @@ export function ReadAloudButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: reading }}
+      android_ripple={
+        Platform.OS === "android"
+          ? { borderless: true, radius: Math.round(buttonSize / 2) }
+          : undefined
+      }
       className="items-center justify-center"
       style={{ width: buttonSize, height: buttonSize }}
+      onPressIn={pressMotion.onPressIn}
+      onPressOut={pressMotion.onPressOut}
       onPress={async () => {
+        pressMotion.pulse();
+        if (Platform.OS === "android" && (action === "stop" || action === "cancel")) {
+          stopListening();
+          return;
+        }
         await readAloudController.toggle(id, text, settings);
         alertReadAloudError(id, gt`Could not read aloud`);
       }}
     >
       {/* The same speaker as web; the player above the composer shows what is being read. */}
-      <SymbolView
-        name="speaker.wave.2"
-        size={iconSize}
-        tintColorClassName={reading ? "accent-foreground" : "accent-foreground-secondary"}
-      />
+      <Animated.View style={pressMotion.animatedStyle}>
+        <SymbolView
+          name={
+            Platform.OS !== "android" || !reading
+              ? "speaker.wave.2"
+              : action === "resume"
+                ? "play.fill"
+                : "stop.fill"
+          }
+          size={iconSize}
+          tintColorClassName={reading ? "accent-foreground" : "accent-foreground-secondary"}
+        />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// Auto-read belongs to the newest answer. Earlier speakers always play just their own reply.
+export function ListenForRepliesButton(props: {
+  threadKey: string;
+  buttonSize: number;
+  iconSize: number;
+}) {
+  const gt = useGT();
+  const listening = useConversationListening(props.threadKey);
+  const pressMotion = useAndroidPressMotion(0.84);
+  if (!listening) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        listening.active ? gt`Stop reading` : gt`Read the latest answer and new replies aloud`
+      }
+      accessibilityHint={listening.active ? gt`Reading new replies aloud` : undefined}
+      accessibilityState={{ selected: listening.active }}
+      android_ripple={
+        Platform.OS === "android"
+          ? { borderless: true, radius: Math.round(props.buttonSize / 2) }
+          : undefined
+      }
+      className={
+        listening.active
+          ? "items-center justify-center rounded-full bg-foreground"
+          : "items-center justify-center rounded-full"
+      }
+      style={{ width: props.buttonSize, height: props.buttonSize }}
+      onPressIn={pressMotion.onPressIn}
+      onPressOut={pressMotion.onPressOut}
+      onPress={() => {
+        pressMotion.pulse();
+        listening.toggle();
+      }}
+    >
+      <Animated.View style={pressMotion.animatedStyle}>
+        <SymbolView
+          name="headphones"
+          size={props.iconSize}
+          tintColorClassName={listening.active ? "accent-screen" : "accent-foreground-secondary"}
+        />
+      </Animated.View>
     </Pressable>
   );
 }

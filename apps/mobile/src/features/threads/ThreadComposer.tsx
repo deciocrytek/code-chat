@@ -49,10 +49,11 @@ import {
   composerAttachmentsStillUploading,
   composerAttachmentUploadsAtom,
 } from "../../state/composer-attachment-uploads";
-import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, ReduceMotion, useAnimatedRef } from "react-native-reanimated";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
+import { cancelSendGhost, launchSendGhost } from "./sendMotion";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
   captureComposerDraftInsertion,
@@ -317,6 +318,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const [previewVideo, setPreviewVideo] = useState<VideoPreviewSource | null>(null);
   const composerOwnerKey = scopedThreadKey(props.environmentId, props.selectedThread.id);
+  const editorFrame = useAnimatedRef<Animated.View>();
   const composerDraftKey = props.draftKey ?? composerOwnerKey;
   const readResetGeneration = useComposerDraftResetGeneration(composerDraftKey);
   const {
@@ -600,7 +602,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const compactEditor = useCompactComposerEditor(
     bodyText,
     draftMessage.length > 0 || offeredPromptSuggestion !== null,
-    Platform.OS === "ios" && isFocused,
+    isFocused,
   );
   const nativePasteSubmit = useSubmitAfterNativeImages({
     draftKey: composerDraftKey,
@@ -722,13 +724,29 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         )
       );
     };
+    // Launch the opaque morphing pill right as send dispatches so it covers the clearing editor
+    // text seamlessly with no double-text frame, and carries across draft -> new thread navigation.
+    const ghostId =
+      Platform.OS === "android" && queuedEdit === null && draftAtSend.attachments.length === 0
+        ? launchSendGhost({
+            environmentId: String(props.environmentId),
+            threadKey,
+            isDraft: Boolean(props.isDraft),
+            text: draftAtSend.text,
+            editor: editorFrame,
+          })
+        : null;
     const sent = await settlePromise(() => onSendMessage(followUp, stillSendable));
     inFlightThreadIdsRef.current.delete(threadKey);
     if (AsyncResult.isFailure(sent)) {
+      cancelSendGhost(ghostId);
       console.error("[composer] send failed", squashAtomCommandFailure(sent));
       return;
     }
-    if (sent.value === null) return;
+    if (sent.value === null) {
+      cancelSendGhost(ghostId);
+      return;
+    }
     if (isSkillReloadCommand(draftAtSend.text) && props.projectCwd) {
       void refreshProviders({
         environmentId: props.environmentId,
@@ -886,26 +904,31 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   return (
     <Animated.View
       onLayout={(event) => props.onHeightChange?.(event.nativeEvent.layout.height)}
-      className="px-[12px]"
+      className={Platform.OS === "android" ? "px-[14px]" : "px-[12px]"}
       style={{
-        paddingTop: 6,
+        paddingTop: Platform.OS === "android" ? 4 : 6,
         paddingBottom: (props.bottomInset ?? 0) + THREAD_COMPOSER_BOTTOM_GUTTER,
-        backgroundColor:
-          Platform.OS === "android" ? themeColorWithAlpha(composerPanel, 1) : undefined,
       }}
     >
       {/* Use a plain View: Reanimated Animated.View drops experimental_backgroundImage on Android. */}
       <View
         className={
           Platform.OS === "android"
-            ? "hidden"
+            ? "absolute inset-0"
             : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
+        }
+        style={
+          Platform.OS === "android"
+            ? {
+                experimental_backgroundImage: `linear-gradient(to bottom, transparent 0%, transparent 28%, ${themeColorWithAlpha(composerPanel, 0.74)} 70%, ${composerPanel} 100%)`,
+              }
+            : undefined
         }
         pointerEvents="none"
       />
-      <Animated.View
+      <View
         className="relative w-full self-center"
-        style={{ maxWidth: props.contentMaxWidth }}
+        style={{ maxWidth: props.contentMaxWidth, overflow: "visible" }}
       >
         {props.draftControls}
         {showsCommandMenu || showDictationLevel ? (
@@ -985,10 +1008,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         <ComposerSurface
           animateLayout={false}
           style={{
-            borderRadius: usesLargeControls ? 31 : 27,
+            borderRadius: usesLargeControls ? 29 : 27,
             borderCurve: "circular",
             overflow: "hidden",
-            paddingVertical: surfacePaddingVertical,
+            paddingHorizontal: Platform.OS === "android" ? 3 : 0,
+            paddingVertical: Platform.OS === "android" ? 3 : surfacePaddingVertical,
           }}
         >
           {showsCommandMenu ? dictationError : null}
@@ -1042,7 +1066,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 ]}
               ></Animated.View>
               {/* TalkBack orders siblings by position; outside this row the editor reads after Send. */}
-              <Animated.View style={compactEditor.editorStyle}>
+              <Animated.View collapsable={false} ref={editorFrame} style={compactEditor.editorStyle}>
                 <ComposerEditor
                   hidden={props.hidden}
                   draftKey={composerDraftKey}
@@ -1254,7 +1278,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     disabled={!props.canOperateThread || resumingQueue}
                     onPress={() => void handleResumeQueue()}
                   />
-                ) : (
+                ) : Platform.OS === "android" &&
+                  !hasContent &&
+                  !dictationOwnsSend &&
+                  queuedEdit === null ? null : (
                   <SendActionButton
                     size={usesLargeControls ? "large" : "regular"}
                     accessibilityLabel={sendBlockedReason ?? sendLabel}
@@ -1273,7 +1300,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             <T>This connection cannot control this task. You can still edit your draft.</T>
           </Text>
         ) : null}
-      </Animated.View>
+      </View>
 
       <VideoPreviewModal source={previewVideo} onRequestClose={closePreview} />
       <FilePreviewModal source={previewFile} onRequestClose={closePreview} />

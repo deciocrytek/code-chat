@@ -5,6 +5,26 @@ import { Platform } from "react-native";
 import { getMessages, msg } from "gt-react-native";
 
 import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/errors";
+import { reportAtomCommandResult, settlePromise } from "@t3tools/client-runtime/state/runtime";
+
+import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
+
+export type NotificationPermissionStatus = "checking" | "enabled" | "disabled" | "unsupported";
+
+export const notificationPermissionStatusAtom =
+  makePermissionStatusAtom<NotificationPermissionStatus>({
+    label: "mobile:notification-permission",
+    initial: "checking",
+    read: async () => {
+      if (Platform.OS !== "ios" && Platform.OS !== "android") return "unsupported";
+      const result = await settlePromise(() => Notifications.getPermissionsAsync());
+      if (result._tag === "Failure") {
+        reportAtomCommandResult(result, { label: "notification permission refresh" });
+        return "disabled";
+      }
+      return result.value.granted ? "enabled" : "disabled";
+    },
+  });
 
 export type NotificationPermissionResult =
   | { readonly type: "unsupported" }

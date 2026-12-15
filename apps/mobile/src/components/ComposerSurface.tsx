@@ -200,6 +200,8 @@ export function ComposerSurface(props: {
   const layoutTransition = shouldAnimate ? COMPOSER_LAYOUT_TRANSITION : undefined;
 
   // Animate every native frame or glass and content jump to final height inside the clip.
+  const isAndroidDark =
+    Platform.OS === "android" && colors["--color-screen"]?.toLowerCase() === "#000000";
   return (
     <Animated.View
       className={
@@ -210,6 +212,12 @@ export function ComposerSurface(props: {
         animatedShapeStyle,
         {
           overflow: "hidden",
+          ...(Platform.OS === "android"
+            ? {
+                shadowColor: isAndroidDark ? "#000000" : "rgba(0, 0, 0, 0.22)",
+                elevation: isAndroidDark ? 0 : 1.5,
+              }
+            : undefined),
         },
       ]}
     >

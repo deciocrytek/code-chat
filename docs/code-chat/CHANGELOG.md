@@ -1,0 +1,37 @@
+# Code Chat Changelog
+
+All notable changes to the personal Android **Code Chat** fork (`com.decio.codechat`) on top of upstream `pingdotgg/t3code`.
+
+## [2.6.11] - 2026-12-15
+
+### Added
+
+- **Read Aloud transient audio focus on Android** (`T3NativeControlsModule.kt`, `androidAudioFocus.ts`, `playback.ts`):
+  - Requests `AUDIOFOCUS_GAIN_TRANSIENT` (`USAGE_MEDIA` / `CONTENT_TYPE_SPEECH`) before Android TTS speaks, pausing background videos, podcasts, and music.
+  - Abandons audio focus when speech finishes, pauses, stops, errors, or the module is destroyed so background media resumes automatically.
+  - Automatically pauses Read Aloud if Android signals transient/permanent audio focus loss (e.g., incoming call or starting another video).
+
+## [2.6.10] - 2026-12-15
+
+### Changed
+
+- **Keyboard-to-composer padding** (`ThreadDetailScreen.tsx`): Increased Android gap between the on-screen keyboard and the floating composer bar to match the ChatGPT Android app (~13dp) without altering the resting tab-bar layout.
+- **Message action bar cleanup** (`ThreadFeed.tsx`): Removed the duplicate headphone listen button next to the speaker Read Aloud button.
+
+## [2.6.9] - 2026-12-15
+
+### Added
+
+- **Built-in Android local notifications** (`t3-agent-notifications`, `localAndroidNotifications.ts`, `AndroidLocalNotificationsCoordinator.tsx`, `SettingsNotificationsRouteScreen.tsx`):
+  - Native Android notification channels for agent replies, approvals, and user-input requests.
+  - Quiet `remoteMessaging` foreground keep-alive service (`AgentBackgroundService.kt`) for reliable on-device delivery without external push relays.
+  - Matching Swiss Dialogue monochrome notification status icon (`agent_activity_mark.xml`).
+
+## [2.6.1 – 2.6.8] - 2026-12-14 to 2026-12-15
+
+### Added & Changed
+
+- **Personal build pipeline** (`withCodeChatPersonalBuild.cjs`, `apps/mobile/assets/code-chat/`): Own app name (**Code Chat**), `com.decio.codechat` package ID, release signing keystore outside the repo (`~/.android/codechat-release.jks`), and custom **Swiss Dialogue** adaptive launcher icon.
+- **ChatGPT-style Android visual polish**: Floating header/back/action pills, content wrapping smoothly behind floating top and bottom chrome, cleaner home & composer layout, and removed useless/duplicate controls.
+- **Crisper tactile feel**: Disabled mushy Android haptics (`noopHaptics.android.ts`) and added crisp press-state motion (`androidPressMotion.ts`).
+- **Smooth send-to-chat motion** (`SendGhostOverlay.tsx`, `sendMotion.ts`): Spring-based transition when sending messages into the thread feed.

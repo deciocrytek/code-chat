@@ -30,7 +30,7 @@ import { useSoftKeyboardShowing } from "../../keyboard/useSoftKeyboardShowing";
 import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 import { useAndroidWorkspaceRoot } from "./AndroidWorkspaceTabsProvider";
 import { useNavigationTabOrder, useHiddenNavigationTabs } from "./navigation-tabs";
-import { useWorkspaceTabs } from "./WorkspaceTabsContext";
+import { useWorkspaceTabControls, useWorkspaceTabsSelector } from "./WorkspaceTabsContext";
 import {
   FLOATING_TABS,
   floatingTabsBarWidth,
@@ -90,7 +90,8 @@ export function AndroidWorkspaceNavigation(props: {
   /** The rail needs the whole workspace while it widens over the list. */
   readonly onOverlayChange?: (overlay: boolean) => void;
 }) {
-  const workspace = useWorkspaceTabs()!;
+  const workspace = useWorkspaceTabControls()!;
+  const selected = useWorkspaceTabsSelector((state) => state.selectedTab)!;
   const gt = useGT();
   const m = useMessages();
   const order = useNavigationTabOrder();
@@ -112,7 +113,7 @@ export function AndroidWorkspaceNavigation(props: {
     androidWorkspaceNavigationColors(colors, rail, floating);
   const selectedTab = selectedNavigationTab(
     order,
-    workspace.state.selectedTab,
+    selected,
     root?.settingsOpen ?? false,
     hidden,
     rail ? 5 : 4,
@@ -131,7 +132,7 @@ export function AndroidWorkspaceNavigation(props: {
           ? { flex: 1 }
           : floating
             ? undefined
-            : { backgroundColor: containerColor, paddingBottom: insets.bottom }
+            : { backgroundColor: colors["--color-screen"], paddingBottom: insets.bottom }
       }
     >
       <NativeNavigation
@@ -148,10 +149,14 @@ export function AndroidWorkspaceNavigation(props: {
         safeAreaTop={toolbar.paddingTop}
         safeAreaBottom={insets.bottom}
         headerHeight={toolbar.height}
-        containerColor={nativeColor(containerColor)}
-        selectedColor={nativeColor(selectedColor)}
-        indicatorColor={nativeColor(indicatorColor)}
-        unselectedColor={nativeColor(unselectedColor)}
+        containerColor={nativeColor(rail || floating ? containerColor : colors["--color-screen"])}
+        selectedColor={nativeColor(rail || floating ? selectedColor : colors["--color-foreground"])}
+        indicatorColor={nativeColor(
+          rail || floating ? indicatorColor : colors["--color-subtle-strong"],
+        )}
+        unselectedColor={nativeColor(
+          rail || floating ? unselectedColor : colors["--color-icon-muted"],
+        )}
         actionColor={nativeColor(colors["--color-primary"])}
         actionContentColor={nativeColor(colors["--color-primary-foreground"])}
         onTabSelected={(event) => {
@@ -191,7 +196,7 @@ export function AndroidWorkspaceNavigation(props: {
                   width: metrics.pill + 2 * FLOATING_TABS.shadow,
                   height: metrics.height + 2 * FLOATING_TABS.shadow,
                 }
-              : { height: 80 * Math.max(1, scale) }
+              : { height: 56 * Math.max(1, scale) }
         }
       />
     </View>

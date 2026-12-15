@@ -1,8 +1,10 @@
 import * as Dialog from "../../components/ui/Dialog";
+import { useAndroidPressMotion } from "../../components/ui/androidPressMotion";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { useGT } from "gt-react-native";
 import { memo, useState } from "react";
-import { Pressable, type ColorValue } from "react-native";
+import { Platform, Pressable, type ColorValue } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { useDeadlinePassed } from "../../lib/clock";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
@@ -24,6 +26,7 @@ export const CopyTextButton = memo(function CopyTextButton(props: {
   readonly buttonSize?: number;
 }) {
   const gt = useGT();
+  const pressMotion = useAndroidPressMotion(0.84);
   const [copiedAtMs, setCopiedAtMs] = useState<number | null>(null);
   const feedbackEnded = useDeadlinePassed(
     copiedAtMs === null ? null : copiedAtMs + COPY_FEEDBACK_DURATION_MS,
@@ -36,8 +39,16 @@ export const CopyTextButton = memo(function CopyTextButton(props: {
       accessibilityLabel={copied ? gt`Copied` : props.accessibilityLabel}
       disabled={props.text.length === 0}
       hitSlop={8}
+      android_ripple={
+        Platform.OS === "android"
+          ? { borderless: true, radius: Math.round((props.buttonSize ?? 30) / 2) }
+          : undefined
+      }
+      onPressIn={pressMotion.onPressIn}
+      onPressOut={pressMotion.onPressOut}
       onLongPress={props.onLongPress}
       onPress={async () => {
+        pressMotion.pulse();
         props.onBeforeCopy?.();
         try {
           if (props.onCopy) await props.onCopy();
@@ -60,20 +71,22 @@ export const CopyTextButton = memo(function CopyTextButton(props: {
         borderWidth: props.borderColor ? 1 : 0,
         borderColor: props.borderColor,
         backgroundColor: props.backgroundColor,
-        opacity: pressed ? 0.52 : 1,
+        opacity: Platform.OS === "android" ? 1 : pressed ? 0.52 : 1,
       })}
     >
-      <SymbolView
-        name={
-          copied
-            ? { ios: "checkmark", android: "check" }
-            : { ios: "doc.on.doc", android: "content_copy" }
-        }
-        size={props.iconSize ?? 13}
-        tintColor={copied ? (props.copiedTintColor ?? props.tintColor) : props.tintColor}
-        tintColorClassName={props.tintColor ? undefined : "accent-foreground"}
-        type="monochrome"
-      />
+      <Animated.View style={pressMotion.animatedStyle}>
+        <SymbolView
+          name={
+            copied
+              ? { ios: "checkmark", android: "check" }
+              : { ios: "doc.on.doc", android: "content_copy" }
+          }
+          size={props.iconSize ?? 13}
+          tintColor={copied ? (props.copiedTintColor ?? props.tintColor) : props.tintColor}
+          tintColorClassName={props.tintColor ? undefined : "accent-foreground"}
+          type="monochrome"
+        />
+      </Animated.View>
     </Pressable>
   );
 });

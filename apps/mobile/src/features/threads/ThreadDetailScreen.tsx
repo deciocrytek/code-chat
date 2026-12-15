@@ -233,6 +233,7 @@ import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
 import { useThreadQueuedCount } from "./ThreadQueueControl";
 import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
+import { ConversationReader } from "../read-aloud/ConversationReader";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position";
@@ -477,7 +478,11 @@ function ThreadDetailBody(
   const navigation = useNavigation();
   const openLinkedThread = useOpenLinkedThread();
   const openInspector = useOpenThreadInspector();
-  const { session: voiceInputSession, pendingSendOwnerKey } = useGlobalVoiceInput();
+  const {
+    session: voiceInputSession,
+    pendingSendOwnerKey,
+    isBusy: voiceInputBusy,
+  } = useGlobalVoiceInput();
   const reportedModelSelection = useThreadReportedModelSelection(props.selectedThreadDetailRef);
   const deviceSupportEnabled =
     !props.draftMode && props.serverConfig?.settings.enableDeviceSupport === true;
@@ -610,7 +615,10 @@ function ThreadDetailBody(
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
   const composerBottomInset = useComposerBottomInset();
-  const composerKeyboardOffset = composerBottomInset;
+  // Match ChatGPT's breathing room above the Android keyboard (~13dp instead of 6dp)
+  // while keeping the resting position above the bottom tab bar unchanged.
+  const composerKeyboardOffset =
+    Platform.OS === "android" ? Math.max(0, composerBottomInset - 7) : composerBottomInset;
   const contentPresentationKind = props.contentPresentation.kind;
   const interruptThreadTurn = useAtomCommand(threadEnvironment.interruptTurn, {
     reportFailure: false,
@@ -1442,6 +1450,17 @@ function ThreadDetailBody(
       deliveryDeferred: props.connectionStateLabel !== "connected",
     });
     setAnchorMessageId(nextAnchorMessageId);
+    if (Platform.OS === "android") {
+      // Keep the keyboard steady during send so the morphing bubble glides straight out of
+      // the composer without an IME resize jump.
+      if (contentPresentationKind === "ready") {
+        requestAnimationFrame(() => {
+          if (scope.aborted) return;
+          listRef.current?.scrollToEnd({ animated: !reduceMotion });
+        });
+      }
+      return messageId;
+    }
     if (!dismissingKeyboard) composerEditorRef.current?.blur();
     const followSubmission =
       contentPresentationKind === "ready" &&
@@ -1962,6 +1981,19 @@ function ThreadDetailBody(
                           onEditTask={props.creationState.onEditTask}
                         />
                       </Animated.View>
+                    ) : null}
+                    {Platform.OS === "android" ? (
+                      <ConversationReader
+                        threadKey={selectedThreadKey}
+                        feed={selectedThreadFeed}
+                        run={props.activityRun}
+                        draft={Boolean(props.draftMode)}
+                        blocked={
+                          Boolean(props.syncing) ||
+                          voiceInputBusy ||
+                          contentPresentationKind !== "ready"
+                        }
+                      />
                     ) : null}
                     <ReadAloudBar
                       environmentId={props.environmentId}

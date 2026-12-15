@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7.x has no adaptive icons: a white rounded tile with the same mark. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/codeChatIconBackground"/>
+            <corners android:radius="24dp"/>
+        </shape>
+    </item>
+    <item android:drawable="@drawable/code_chat_mark"/>
+</layer-list>

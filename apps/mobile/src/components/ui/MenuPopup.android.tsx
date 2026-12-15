@@ -1,12 +1,4 @@
-import { NativeThemeHost } from "./NativeThemeHost.android";
-import {
-  Box,
-  Column,
-  DropdownMenu,
-  DropdownMenuItem,
-  RNHostView,
-  Text,
-} from "@expo/ui/jetpack-compose";
+import { Column, DropdownMenuItem, RNHostView, Text } from "@expo/ui/jetpack-compose";
 import { defaultMinSize, padding, size, width } from "@expo/ui/jetpack-compose/modifiers";
 import type { MenuAction } from "@react-native-menu/menu";
 import { Pressable } from "react-native";
@@ -149,40 +141,5 @@ export function MenuPopupItems(
         </DropdownMenuItem>
       ))}
     </>
-  );
-}
-
-export function MenuPopup(props: MenuPopupProps) {
-  const { themeVariables: colors } = useAppearancePreferences();
-  const items = <MenuPopupItems {...props} />;
-  if (props.inline) {
-    return (
-      <NativeThemeHost
-        ignoreSafeAreaKeyboardInsets
-        matchContents
-        style={{ width: props.menuWidth }}
-      >
-        <Column>{items}</Column>
-      </NativeThemeHost>
-    );
-  }
-  return (
-    <NativeThemeHost
-      ignoreSafeAreaKeyboardInsets
-      style={{
-        position: "absolute",
-        left: props.anchor.x,
-        top: props.anchor.y,
-        width: props.anchor.width,
-        height: props.anchor.height,
-      }}
-    >
-      <DropdownMenu expanded onDismissRequest={props.onClose} color={colors["--color-card-alt"]}>
-        <DropdownMenu.Trigger>
-          <Box modifiers={[size(props.anchor.width, props.anchor.height)]} />
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Items>{items}</DropdownMenu.Items>
-      </DropdownMenu>
-    </NativeThemeHost>
   );
 }

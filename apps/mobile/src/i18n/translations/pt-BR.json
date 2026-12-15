@@ -8071,7 +8071,13 @@
   "82aeb2358dc16045": ["Aguardando ", ["groups"]],
   "1bd9dfcadea4c554": ["Executando ", ["groups"]],
   "5caab9cd43475707": ["Aguardando você · ", ["kind"]],
-  "ece450a743ee54dc": ["Aguardando você · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Aguardando você · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Precisa de você",
   "94d9357656f20c22": ["Aguardando você · ", ["tasks"]],
   "d0a56145cb89b208": "Aguardando um subagente",
@@ -11074,6 +11080,15 @@
   "a1a79b14515e8dba": "Não foi possível carregar este vídeo. Verifique a conexão e tente novamente.",
   "df9802dc2391f80d": "Não foi possível abrir o vídeo",
   "1f38fd1449f594cc": "Não foi possível carregar ou reproduzir este vídeo. Verifique a conexão ou toque e segure o vídeo para salvar ou compartilhar o original.",
+  "8aa7bce1a1013891": "Code Chat",
+  "ffa8fb0b937b12d6": "Waiting for your approval",
+  "cc1757e88a8e6d3a": "Has a question for you",
+  "fe7753fa09bbc077": "Plan ready for your review",
+  "0cc4486aa56cdaf1": "Agent hit an error",
+  "4b60a3a8f5621c06": "Finished replying",
+  "511a46fda66787df": "1 agent working",
+  "7a6b3d1db8d31f84": [["count"], " agents working"],
+  "4944edd11d5d225e": "Listening for agent updates",
   "25d449961765212f": "Falha ao ler as permissões de notificação.",
   "e2609c7786505d7f": "Falha ao solicitar as permissões de notificação.",
   "6a23e2b2e563f467": "Alertas de agentes",
@@ -12070,6 +12085,11 @@
   "2e6a07a7d9171845": ["As notificações exigem ", ["product"], " nesta build do app."],
   "ef321515d35aa916": "Instale uma build mais nova do app para ativar as notificações",
   "a4003c18149ab034": "As notificações de agentes não estão disponíveis nesta plataforma.",
+  "be8ca5dc75ba3f73": "Notifications are working on this phone.",
+  "ba70225eae951a69": "Alerts on this phone when an agent replies, needs approval, or hits an error.",
+  "98c8903ee5320128": "Keep active in background",
+  "49c05e2b6db7e76c": "Shows a quiet status bar notification so alerts still arrive when you switch apps or lock your phone.",
+  "caa9a6c08f0483d7": "Send test notification",
   "5446e5374cd0f737": "Pesquisar licenças de código aberto",
   "4a80e125de9c47ab": "Limpar pesquisa de pacotes",
   "3b9f6d1b64931317": "Abre o site do projeto",
@@ -12582,6 +12602,7 @@
   "5ed58f4bd714f5b2": "Não foi possível salvar a tarefa na caixa de saída.",
   "e5a6480346fec1d3": "Escolha um branch base antes de criar um worktree.",
   "b36dbdd5a03a16ad": "Aguarde o conteúdo compartilhado terminar de ser importado.",
+  "d3e75d1052613c4e": "Como posso ajudar?",
   "e6c73e602ae27cbf": "Abre o seletor de projetos",
   "55c1f1fbda09abfe": ["Projeto: ", ["project"]],
   "38b8880647a409b9": "Muda para um novo worktree",
@@ -12701,6 +12722,7 @@
   "9b670a4e1fb62e4a": "Remova parte do texto ou um anexo e cole novamente.",
   "3731005840e1f431": "Parar agente",
   "80391d61ed9e0839": "Retomar thread",
+  "cdd20974b764ac9f": "Ler em voz alta a última resposta e as próximas",
   "c19358bac32e58e8": "Esta conexão não pode controlar esta tarefa. Você ainda pode editar seu rascunho.",
   "9c285087ff3b7120": "Editar tarefa",
   "2269639b96d04225": "Não foi possível iniciar a tarefa",
@@ -13618,7 +13640,14 @@
   "9f93cd2411723c4a": "Toque e segure uma thread. Escolha “Mais” → “Adicionar ao grupo” ou, se já estiver em um grupo, “Mais” → “Grupo”. Forks e threads iniciadas pelo agente entram automaticamente. Os subagentes ficam separados.",
   "3842b7c563d94e76": "Toque e segure uma thread. Em “Mais” e depois “Organizar”, se aparecer, escolha “Adicionar ao grupo” ou “Mover para o grupo”. Forks e threads iniciadas pelo agente entram automaticamente. Os subagentes ficam separados.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " thread"], "other": [["shown"], " threads"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread"],
+        "other": [["shown"], " threads"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
   "3e9a8eef15d24479": "Mostra as threads do grupo.",
@@ -13726,6 +13755,7 @@
   "49c5e715b09877f2": ["Velocidade de reprodução: ", ["speed"], "×"],
   "60170ec8d73e9796": "Velocidade de reprodução",
   "88e63f144acff25e": "Parar leitura",
+  "8636579672c72cac": "Leitura de novas respostas ativada",
   "912fdb97fe4427d7": "Cancelar geração de voz",
   "09b131a81b2a523b": "Não foi possível iniciar o login com o OpenRouter. Tente novamente.",
   "02157f2744ed96c4": "O OpenRouter não aceitou este login. Entre novamente.",

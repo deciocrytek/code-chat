@@ -1,17 +1,22 @@
 import { use, useCallback, useRef, useState, type ComponentProps } from "react";
 import {
+  Pressable,
   useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollComposeButton } from "../../components/ScrollComposeButton.android";
+import { useAndroidPressMotion } from "../../components/ui/androidPressMotion";
 import {
   androidHomeFabPosition,
   type AndroidHomeFabLayout as SharedAndroidHomeFabLayout,
 } from "./AndroidHomeFab.shared";
-import { useWorkspaceState } from "../../state/workspace";
+import { useGT } from "gt-react-native";
+import { SymbolView } from "../../components/ui/AppSymbol";
+import { useWorkspaceConnectionState } from "../../state/workspace";
 import { FabScrollContext, FabSuppressionContext, FabTopContext } from "./FabScrollContext";
 import { updateFabScroll } from "./fab-scroll";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
@@ -38,7 +43,8 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
   const { appearance } = useAppearancePreferences();
   const { fontScale } = useWindowDimensions();
   const [layoutWidth, setLayoutWidth] = useState<number | null>(null);
-  const { state } = useWorkspaceState();
+  const { hasConnections } = useWorkspaceConnectionState();
+  const launcher = !floatingTabsEnabled;
   const [expanded, setExpanded] = useState(true);
   const { scale, fabSize } = useAndroidControlSizing();
   const enabledTabs = useEnabledNavigationTabs();
@@ -52,6 +58,7 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
   const keyboardVisible = useSoftKeyboardShowing();
   const scrollState = useRef({ anchor: 0, expanded: true });
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (launcher || floatingTabsEnabled || props.disabled) return;
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
     const next = updateFabScroll(
       scrollState.current,
@@ -77,10 +84,7 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
 
   const active = !props.disabled;
   const fabActive =
-    active &&
-    suppressedCount === 0 &&
-    (!props.sidebar || floatingTabsEnabled) &&
-    state.hasConnections;
+    active && suppressedCount === 0 && (!props.sidebar || floatingTabsEnabled) && hasConnections;
   const showFab = fabActive && !keyboardVisible && floatingWidth !== null;
   const fabPosition = androidHomeFabPosition(insets.bottom, props.sidebar);
   const bottomClearance = floatingTabsEnabled
@@ -114,7 +118,9 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
           </FabTopContext>
         </FabScrollContext>
       </WorkspaceTabsContext>
-      {showFab ? (
+      {showFab && launcher ? (
+        <CompactComposeButton bottom={fabPosition.bottom} onPress={props.onStartNewTask} />
+      ) : showFab ? (
         <ScrollComposeButton
           key={`${appearance.baseFontSize}:${fontScale}:${floatingWidth}`}
           size={size}
@@ -129,5 +135,42 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
         />
       ) : null}
     </View>
+  );
+}
+
+function CompactComposeButton(props: { bottom: number; onPress: () => void }) {
+  const gt = useGT();
+  const { themeAppearance } = useAppearancePreferences();
+  const pressMotion = useAndroidPressMotion(0.9);
+  const dark = themeAppearance === "dark";
+  return (
+    <Animated.View
+      className="absolute right-4 rounded-full"
+      style={[
+        {
+          bottom: Math.max(12, props.bottom),
+          backgroundColor: dark ? "#1c1c1e" : "#171717",
+          borderColor: dark ? "rgba(255, 255, 255, 0.14)" : "transparent",
+          borderWidth: dark ? 1 : 0,
+          elevation: 6,
+        },
+        pressMotion.animatedStyle,
+      ]}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={gt`New thread`}
+        onPressIn={pressMotion.onPressIn}
+        onPressOut={pressMotion.onPressOut}
+        onPress={() => {
+          pressMotion.pulse();
+          props.onPress();
+        }}
+        android_ripple={{ foreground: true }}
+        className="size-[54px] items-center justify-center overflow-hidden rounded-full"
+      >
+        <SymbolView name="square.and.pencil" size={22} tintColor="#ffffff" />
+      </Pressable>
+    </Animated.View>
   );
 }

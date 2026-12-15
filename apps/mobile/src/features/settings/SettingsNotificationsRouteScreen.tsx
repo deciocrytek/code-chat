@@ -13,7 +13,6 @@ import { serverEnvironment } from "../../state/server";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAuth } from "@clerk/expo";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import * as Notifications from "expo-notifications";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -35,13 +34,19 @@ import {
 import { supportsAgentAwarenessPush } from "../agent-awareness/capabilities";
 import {
   openAndroidLiveUpdateSettings,
+  postAndroidLocalAlert,
+  setAndroidBackgroundKeepAlive,
   supportsAndroidLiveUpdateSettings,
+  supportsAndroidLocalNotifications,
 } from "../agent-awareness/androidNotifications";
 import {
   LiveActivityEnvironmentUpdateError,
   setLiveActivityUpdatesEnabled,
 } from "../agent-awareness/liveActivityPreferences";
-import { requestAgentNotificationPermission } from "../agent-awareness/notificationPermissions";
+import {
+  notificationPermissionStatusAtom,
+  requestAgentNotificationPermission,
+} from "../agent-awareness/notificationPermissions";
 import {
   agentAwarenessNotificationsReady,
   getAgentAwarenessRegistrationStatus,
@@ -57,7 +62,6 @@ import {
 } from "../cloud/linkEnvironment";
 import { refreshManagedRelayEnvironments } from "../cloud/managedRelayState";
 import { hasCloudPublicConfig, resolveRelayClerkTokenOptions } from "../cloud/publicConfig";
-import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import { runtime } from "../../lib/runtime";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -138,22 +142,9 @@ function canManageConnect(
   );
 }
 
-type NotificationStatus = "checking" | "enabled" | "disabled" | "unsupported";
 type LiveActivityStatus = "checking" | "enabled" | "disabled" | "signed-out" | "linking";
 
-const notificationStatusAtom = makePermissionStatusAtom<NotificationStatus>({
-  label: "mobile:notification-permission",
-  initial: "checking",
-  read: async () => {
-    if (Platform.OS !== "ios" && Platform.OS !== "android") return "unsupported";
-    const result = await settlePromise(() => Notifications.getPermissionsAsync());
-    if (result._tag === "Failure") {
-      reportAtomCommandResult(result, { label: "notification permission refresh" });
-      return "disabled";
-    }
-    return result.value.granted ? "enabled" : "disabled";
-  },
-});
+const notificationStatusAtom = notificationPermissionStatusAtom;
 
 type LiveActivityBasis = {
   readonly isLoaded: boolean;
@@ -192,6 +183,9 @@ function useNotificationsReady(): boolean {
 
 export function SettingsNotificationsRouteScreen() {
   const gt = useGT();
+  if (Platform.OS === "android" && supportsAndroidLocalNotifications()) {
+    return <AndroidLocalSettingsNotificationsRouteScreen />;
+  }
   if (!hasCloudPublicConfig()) {
     return (
       <SettingsScreen title={gt`Notifications`}>
@@ -208,6 +202,181 @@ export function SettingsNotificationsRouteScreen() {
   }
 
   return <ConfiguredSettingsNotificationsRouteScreen />;
+}
+
+function AndroidLocalSettingsNotificationsRouteScreen() {
+  const gt = useGT();
+  const m = useMessages();
+  const insets = useSafeAreaInsets();
+  const preferencesResult = useAtomValue(mobilePreferencesAtom);
+  const notificationStatus = useAtomValue(notificationStatusAtom);
+  const setNotificationStatus = useAtomSet(notificationStatusAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const [savingPreference, setSavingPreference] = useState(false);
+
+  const preferencesReady = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
+  const localNotificationsEnabled =
+    AsyncResult.isSuccess(preferencesResult) &&
+    preferencesResult.value.androidLocalNotificationsEnabled !== false;
+  const notificationsOnlyWhenNeeded =
+    AsyncResult.isSuccess(preferencesResult) &&
+    preferencesResult.value.notificationsOnlyWhenNeeded === true;
+  const backgroundConnectionEnabled =
+    AsyncResult.isSuccess(preferencesResult) &&
+    preferencesResult.value.androidBackgroundConnectionEnabled !== false;
+  const permissionGranted = notificationStatus === "enabled";
+  const alertsActive = permissionGranted && localNotificationsEnabled;
+
+  const ensurePermission = async (): Promise<boolean> => {
+    const result = await settleAsyncResult(() =>
+      runtime.runPromiseExit(requestAgentNotificationPermission),
+    );
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        Dialog.alert(
+          gt`Notifications unavailable`,
+          error instanceof Error
+            ? (errorDisplayMessage(error, m) ?? error.message)
+            : gt`Could not request notification permission.`,
+        );
+      }
+      return false;
+    }
+    if (result.value.type === "granted") {
+      setNotificationStatus("enabled");
+      return true;
+    }
+    if (result.value.type === "unsupported") {
+      setNotificationStatus("unsupported");
+      Dialog.alert(
+        gt`Notifications unavailable`,
+        gt`Agent notifications are unavailable on this platform.`,
+      );
+      return false;
+    }
+    setNotificationStatus("disabled");
+    if (result.value.canAskAgain) {
+      Dialog.alert(gt`Notifications disabled`, gt`Notifications were not enabled.`);
+      return false;
+    }
+    Dialog.alert(
+      gt`Notifications disabled`,
+      gt`Notifications were denied for this app. Open Settings to enable them.`,
+      [
+        { text: gt`Cancel`, style: "cancel" },
+        { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
+      ],
+    );
+    return false;
+  };
+
+  const handleNotificationsToggle = async (enabled: boolean) => {
+    setSavingPreference(true);
+    if (enabled) {
+      const granted = await ensurePermission();
+      if (granted) {
+        await savePreferences({ androidLocalNotificationsEnabled: true });
+      }
+      setSavingPreference(false);
+      return;
+    }
+    await savePreferences({ androidLocalNotificationsEnabled: false });
+    setAndroidBackgroundKeepAlive({ enabled: false, title: gt`Code Chat`, body: "" });
+    setSavingPreference(false);
+  };
+
+  const handleOnlyWhenNeededChange = async (value: boolean) => {
+    setSavingPreference(true);
+    await savePreferences({ notificationsOnlyWhenNeeded: value });
+    setSavingPreference(false);
+  };
+
+  const handleBackgroundConnectionChange = async (enabled: boolean) => {
+    setSavingPreference(true);
+    await savePreferences({ androidBackgroundConnectionEnabled: enabled });
+    setAndroidBackgroundKeepAlive({
+      enabled: enabled && alertsActive,
+      title: gt`Code Chat`,
+      body: gt`Listening for agent updates`,
+      forceResume: enabled,
+    });
+    setSavingPreference(false);
+  };
+
+  const handleSendTestNotification = async () => {
+    const granted = permissionGranted || (await ensurePermission());
+    if (!granted) return;
+    const posted = postAndroidLocalAlert({
+      alertId: `test:${Date.now()}`,
+      title: gt`Code Chat`,
+      body: gt`Notifications are working on this phone.`,
+      threadPath: null,
+      threadGroup: "code-chat-test",
+      allowWhenOnScreen: true,
+    });
+    if (!posted) {
+      Dialog.alert(
+        gt`Notifications disabled`,
+        gt`Notifications were denied for this app. Open Settings to enable them.`,
+        [
+          { text: gt`Cancel`, style: "cancel" },
+          { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
+        ],
+      );
+    }
+  };
+
+  return (
+    <SettingsScreen title={gt`Notifications`}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
+        className="flex-1"
+        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerStyle={{
+          paddingBottom: Math.max(insets.bottom, 18) + 18,
+        }}
+      >
+        <SettingsSection title={gt`Agent activity`}>
+          <SettingsSwitchRow
+            icon="bell.badge"
+            label={gt`Device Notifications`}
+            disabled={
+              notificationStatus === "checking" ||
+              notificationStatus === "unsupported" ||
+              !preferencesReady ||
+              savingPreference
+            }
+            subtitle={gt`Alerts on this phone when an agent replies, needs approval, or hits an error.`}
+            value={alertsActive}
+            onValueChange={(enabled) => void handleNotificationsToggle(enabled)}
+          />
+          <SettingsSwitchRow
+            icon="person.badge.clock"
+            label={gt`Only when a thread needs you`}
+            subtitle={gt`Approvals, questions and failures. Finished turns stay quiet.`}
+            disabled={!preferencesReady || savingPreference || !alertsActive}
+            value={notificationsOnlyWhenNeeded}
+            onValueChange={(value) => void handleOnlyWhenNeededChange(value)}
+          />
+          <SettingsSwitchRow
+            icon="bolt.circle"
+            label={gt`Keep active in background`}
+            subtitle={gt`Shows a quiet status bar notification so alerts still arrive when you switch apps or lock your phone.`}
+            disabled={!preferencesReady || savingPreference || !alertsActive}
+            value={alertsActive && backgroundConnectionEnabled}
+            onValueChange={(enabled) => void handleBackgroundConnectionChange(enabled)}
+          />
+          <SettingsRow
+            icon="bell.badge"
+            label={gt`Send test notification`}
+            onPress={() => void handleSendTestNotification()}
+          />
+        </SettingsSection>
+      </ScrollView>
+    </SettingsScreen>
+  );
 }
 
 function ConfiguredSettingsNotificationsRouteScreen() {

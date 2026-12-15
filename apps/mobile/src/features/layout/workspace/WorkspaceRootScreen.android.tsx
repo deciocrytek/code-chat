@@ -136,6 +136,7 @@ function WorkspaceRoot() {
                   <WorkspaceTabsContext value={paneContext}>
                     <AndroidHomeFabLayout
                       disabled={layout.usesSplitView}
+                      chatLauncher={tab === "threads"}
                       reserveSafeAreaBottom={!workspaceUsesColumns(tab)}
                       onStartNewTask={startNewTask}
                     >

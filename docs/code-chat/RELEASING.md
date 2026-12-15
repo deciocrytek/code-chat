@@ -1,0 +1,108 @@
+# Building, Verifying, and Updating Code Chat
+
+This guide covers the personal Android release workflow for **Code Chat** (`com.decio.codechat`).
+
+## Prerequisites (Local Machine)
+
+- Release keystore and password stored **outside the repo** (never committed):
+  - `~/.android/codechat-release.jks`
+  - `~/.android/codechat-release.password`
+  - Key alias: `codechat`
+- Android SDK & emulator (`skipii_qa` AVD for headless verification).
+- Google Drive sync folder for APK delivery:
+  - `/Users/macbook/Library/CloudStorage/GoogleDrive-YOUR_ACCOUNT/My Drive/`
+
+---
+
+## 1. Bump the Version
+
+Update `version` and `versionCode` in:
+
+- `apps/mobile/assets/code-chat/release.json`
+- `apps/mobile/android/app/build.gradle` (or regenerate via `expo prebuild --platform android --clean`)
+
+Keep `docs/code-chat/CHANGELOG.md` and `CODE_CHAT.md` up to date.
+
+---
+
+## 2. Run Automated Checks
+
+From `apps/mobile/`:
+
+```bash
+pnpm exec vp fmt --check
+pnpm exec vp check
+pnpm run i18n:check
+pnpm exec vp test run
+```
+
+---
+
+## 3. Build the Signed ARM64 Release APK
+
+If you changed native modules, icons, manifest entries, or `withCodeChatPersonalBuild.cjs` and haven't updated `apps/mobile/android/` directly, run prebuild first:
+
+```bash
+cd apps/mobile
+T3CODE_ANDROID_PERSONAL_BUILD=1 pnpm exec expo prebuild --platform android --clean
+```
+
+Then build the release APK:
+
+```bash
+cd apps/mobile/android
+T3CODE_ANDROID_PERSONAL_BUILD=1 ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a
+```
+
+Output APK:
+`apps/mobile/android/app/build/outputs/apk/release/app-release.apk`
+
+Verify alignment, signature, package ID, version, and ABI:
+
+```bash
+~/Library/Android/sdk/build-tools/*/zipalign -c -v 4 apps/mobile/android/app/build/outputs/apk/release/app-release.apk | tail -n 5
+~/Library/Android/sdk/build-tools/*/apksigner verify --print-certs apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+~/Library/Android/sdk/build-tools/*/aapt2 dump badging apps/mobile/android/app/build/outputs/apk/release/app-release.apk | grep -E "^(package:|native-code:|application-label:)"
+```
+
+---
+
+## 4. Verify on Emulator (`skipii_qa`)
+
+Always boot the emulator in **read-only** mode so its snapshot is never modified, and shut it down cleanly when done:
+
+```bash
+~/Library/Android/sdk/emulator/emulator -avd skipii_qa -read-only -no-snapshot-save -no-window -no-audio -gpu host
+```
+
+Install the release APK with `adb install -r`, smoke-test the changed feature against an isolated local replay server (with `T3CODE_HOME=/tmp/...`), check `adb logcat -d -s AndroidRuntime:E ReactNativeJS:E`, and kill the emulator + replay server afterward.
+
+---
+
+## 5. Deliver to Google Drive
+
+Copy the verified APK with the versioned filename and confirm byte-for-byte SHA-256 + Drive sync:
+
+```bash
+VERSION=$(node -p "require('./apps/mobile/assets/code-chat/release.json').version")
+SRC="apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
+DST="/Users/macbook/Library/CloudStorage/GoogleDrive-YOUR_ACCOUNT/My Drive/Code-Chat-${VERSION}-arm64.apk"
+
+cp "$SRC" "$DST"
+shasum -a 256 "$SRC" "$DST"
+xattr -p "com.google.drivefs.item-id#S" "$DST"
+```
+
+---
+
+## 6. Pulling Upstream T3 Code Updates
+
+Because Code Chat lives on the `android/conversation` branch with `upstream` pointing to `pingdotgg/t3code`:
+
+```bash
+git fetch upstream
+git checkout android/conversation
+git rebase upstream/main
+```
+
+After resolving any conflicts, re-run the checks, `T3CODE_ANDROID_PERSONAL_BUILD=1 pnpm exec expo prebuild --platform android --clean`, rebuild the signed APK, and verify on `skipii_qa`.

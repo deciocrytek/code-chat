@@ -75,9 +75,14 @@ function platformThemeVariables(
   if (platform !== "android") return variables;
 
   // Android paints the drawer as the page inside a lighter frame, so dark cards lift off both.
-  const screen = variables["--color-screen"];
-  const groupedCard =
-    appearance === "dark"
+  const neutral = themeId === DEFAULT_MOBILE_THEME_ID;
+  const dark = appearance === "dark";
+  const screen = neutral ? (dark ? "#000000" : "#ffffff") : variables["--color-screen"];
+  const groupedCard = neutral
+    ? dark
+      ? "#1a1a1d"
+      : "#f6f6f7"
+    : appearance === "dark"
       ? themeColorWithContrast(
           variables["--color-grouped-card"],
           [screen, flattenThemeColor(frame, screen)],
@@ -89,8 +94,45 @@ function platformThemeVariables(
   return {
     ...variables,
     ...Object.fromEntries(CARD_TEXT_ROLES.map(readableOnCard)),
-    "--color-header": frame,
-    "--color-header-foreground": variables["--color-drawer-foreground"],
+    ...(neutral
+      ? {
+          "--color-screen": screen,
+          "--color-thread-canvas": screen,
+          "--color-sheet-solid": screen,
+          "--color-composer-panel": screen,
+          "--color-composer-surface": dark ? "#1c1c1e" : "#ffffff",
+          "--color-composer-border": dark ? "#2f2f33" : "#ececf0",
+          "--color-user-bubble": dark ? "#1f1f22" : "#f3f3f5",
+          "--color-card": dark ? "#141416" : "#ffffff",
+          "--color-card-alt": dark ? "#1c1c1e" : "#ffffff",
+          "--color-subtle": dark ? "#161618" : "#f4f4f5",
+          "--color-subtle-strong": dark ? "#1f1f23" : "#ececef",
+          "--color-border": dark ? "#242428" : "#e5e5e7",
+          "--color-border-subtle": dark ? "#1d1d21" : "#efefef",
+          "--color-md-body": dark ? "#f5f5f7" : "#1f1f1f",
+          "--color-md-strong": dark ? "#ffffff" : "#111111",
+          "--color-foreground": dark ? "#ffffff" : "#171717",
+          "--color-drawer-foreground": dark ? "#ffffff" : "#171717",
+          "--color-drawer-foreground-muted": dark ? "#8e8e96" : "#6c6c74",
+          "--color-foreground-secondary": dark ? "#a8a8b0" : "#52525b",
+          "--color-foreground-muted": dark ? "#8e8e96" : "#6c6c74",
+          "--color-placeholder": dark ? "#8e8e96" : "#6c6c74",
+          "--color-icon": dark ? "#f5f5f7" : "#171717",
+          "--color-icon-muted": dark ? "#9a9aa2" : "#6c6c74",
+          "--color-icon-subtle": dark ? "#9a9aa2" : "#71717a",
+        }
+      : {}),
+    "--color-header": neutral ? screen : frame,
+    "--color-header-foreground": neutral
+      ? dark
+        ? "#ffffff"
+        : "#171717"
+      : variables["--color-drawer-foreground"],
+    "--color-header-border": neutral
+      ? dark
+        ? "#161618"
+        : "#efefef"
+      : variables["--color-header-border"],
     "--color-drawer": screen,
     "--color-grouped-card": groupedCard,
   };

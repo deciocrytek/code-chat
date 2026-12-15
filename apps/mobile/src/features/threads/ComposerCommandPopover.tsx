@@ -14,8 +14,10 @@ import type { ComposerTriggerKind } from "@t3tools/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import { type M, msg, useMessages } from "gt-react-native";
 import { memo } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
 
+import { useAndroidPressMotion } from "../../components/ui/androidPressMotion";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
@@ -102,13 +104,21 @@ function PopoverSurface(props: { readonly children: React.ReactNode; readonly st
   };
 
   return (
-    <GlassSurface
-      glassEffectStyle="clear"
-      tintColorClassName="accent-glass-surface"
-      style={baseStyle}
+    <Animated.View
+      entering={
+        Platform.OS === "android"
+          ? FadeInDown.duration(160).reduceMotion(ReduceMotion.System)
+          : undefined
+      }
     >
-      {props.children}
-    </GlassSurface>
+      <GlassSurface
+        glassEffectStyle="clear"
+        tintColorClassName="accent-glass-surface"
+        style={baseStyle}
+      >
+        {props.children}
+      </GlassSurface>
+    </Animated.View>
   );
 }
 
@@ -191,55 +201,67 @@ const CommandRow = memo(function CommandRow(props: {
 }) {
   const m = useMessages();
   const iconName = itemIcon(props.item, m);
+  const pressMotion = useAndroidPressMotion(0.96);
 
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={props.onPress}
-      className="flex-row items-center gap-2.5 border-border px-3.5 py-2.5 active:opacity-60"
+      android_ripple={Platform.OS === "android" ? { foreground: true } : undefined}
+      onPressIn={pressMotion.onPressIn}
+      onPressOut={pressMotion.onPressOut}
+      onPress={() => {
+        pressMotion.pulse();
+        props.onPress();
+      }}
+      className="border-border active:opacity-60"
       style={{ borderBottomWidth: props.isLast ? 0 : StyleSheet.hairlineWidth }}
     >
-      {props.item.type === "path" ? (
-        <PierreEntryIcon path={props.item.path} kind={props.item.kind} size={16} />
-      ) : props.item.type === "model" ? (
-        <ProviderIcon
-          iconUrl={props.item.option.providerIconUrl}
-          provider={props.item.option.providerDriver}
-          size={16}
-        />
-      ) : iconName ? (
-        <SymbolView
-          name={iconName}
-          size={14}
-          tintColorClassName={
-            props.item.type === "pull-request"
-              ? pullRequestStatus(props.item.pullRequest, m).tint
-              : "accent-icon-subtle"
-          }
-          type="monochrome"
-        />
-      ) : null}
-      <Text
-        className={cn(
-          "shrink-0 text-base font-t3-medium text-foreground",
-          props.item.type === "thread" && "max-w-[45%]",
-        )}
-        numberOfLines={1}
+      <Animated.View
+        className="flex-row items-center gap-2.5 px-3.5 py-2.5"
+        style={pressMotion.animatedStyle}
       >
-        {props.isSlashSkill && props.item.type === "skill" ? (
-          <>
-            <Text className="text-foreground-muted">skill:</Text>
-            {formatProviderSkillDisplayName(props.item.skill)}
-          </>
-        ) : (
-          props.item.label
-        )}
-      </Text>
-      {props.item.description ? (
-        <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
-          {props.item.description}
+        {props.item.type === "path" ? (
+          <PierreEntryIcon path={props.item.path} kind={props.item.kind} size={16} />
+        ) : props.item.type === "model" ? (
+          <ProviderIcon
+            iconUrl={props.item.option.providerIconUrl}
+            provider={props.item.option.providerDriver}
+            size={16}
+          />
+        ) : iconName ? (
+          <SymbolView
+            name={iconName}
+            size={14}
+            tintColorClassName={
+              props.item.type === "pull-request"
+                ? pullRequestStatus(props.item.pullRequest, m).tint
+                : "accent-icon-subtle"
+            }
+            type="monochrome"
+          />
+        ) : null}
+        <Text
+          className={cn(
+            "shrink-0 text-base font-t3-medium text-foreground",
+            props.item.type === "thread" && "max-w-[45%]",
+          )}
+          numberOfLines={1}
+        >
+          {props.isSlashSkill && props.item.type === "skill" ? (
+            <>
+              <Text className="text-foreground-muted">skill:</Text>
+              {formatProviderSkillDisplayName(props.item.skill)}
+            </>
+          ) : (
+            props.item.label
+          )}
         </Text>
-      ) : null}
+        {props.item.description ? (
+          <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
+            {props.item.description}
+          </Text>
+        ) : null}
+      </Animated.View>
     </Pressable>
   );
 });

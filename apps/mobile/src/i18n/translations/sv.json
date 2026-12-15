@@ -8004,7 +8004,13 @@
   "82aeb2358dc16045": ["Väntar på ", ["groups"]],
   "1bd9dfcadea4c554": ["Kör ", ["groups"]],
   "5caab9cd43475707": ["Väntar på dig · ", ["kind"]],
-  "ece450a743ee54dc": ["Väntar på dig · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Väntar på dig · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Behöver dig",
   "94d9357656f20c22": ["Väntar på dig · ", ["tasks"]],
   "d0a56145cb89b208": "Väntar på en subagent",
@@ -10999,6 +11005,15 @@
   "a1a79b14515e8dba": "Kunde inte läsa in videon. Kontrollera anslutningen och försök igen.",
   "df9802dc2391f80d": "Kunde inte öppna videon",
   "1f38fd1449f594cc": "Videon kunde inte läsas in eller spelas upp. Kontrollera anslutningen, eller tryck och håll på videon för att spara eller dela originalet.",
+  "8aa7bce1a1013891": "Code Chat",
+  "ffa8fb0b937b12d6": "Waiting for your approval",
+  "cc1757e88a8e6d3a": "Has a question for you",
+  "fe7753fa09bbc077": "Plan ready for your review",
+  "0cc4486aa56cdaf1": "Agent hit an error",
+  "4b60a3a8f5621c06": "Finished replying",
+  "511a46fda66787df": "1 agent working",
+  "7a6b3d1db8d31f84": [["count"], " agents working"],
+  "4944edd11d5d225e": "Listening for agent updates",
   "25d449961765212f": "Kunde inte läsa aviseringsbehörigheter.",
   "e2609c7786505d7f": "Kunde inte begära aviseringsbehörigheter.",
   "6a23e2b2e563f467": "Agentaviseringar",
@@ -11977,6 +11992,11 @@
   "2e6a07a7d9171845": ["Aviseringar kräver ", ["product"], " i den här appversionen."],
   "ef321515d35aa916": "Installera en nyare appversion för att aktivera aviseringar",
   "a4003c18149ab034": "Agentaviseringar är inte tillgängliga på den här plattformen.",
+  "be8ca5dc75ba3f73": "Notifications are working on this phone.",
+  "ba70225eae951a69": "Alerts on this phone when an agent replies, needs approval, or hits an error.",
+  "98c8903ee5320128": "Keep active in background",
+  "49c05e2b6db7e76c": "Shows a quiet status bar notification so alerts still arrive when you switch apps or lock your phone.",
+  "caa9a6c08f0483d7": "Send test notification",
   "5446e5374cd0f737": "Sök licenser för öppen källkod",
   "4a80e125de9c47ab": "Rensa paketsökningen",
   "3b9f6d1b64931317": "Öppnar projektets webbplats",
@@ -12489,6 +12509,7 @@
   "5ed58f4bd714f5b2": "Uppgiften kunde inte sparas i utkorgen.",
   "e5a6480346fec1d3": "Välj en basgren innan du skapar en worktree.",
   "b36dbdd5a03a16ad": "Vänta tills det delade innehållet har importerats.",
+  "d3e75d1052613c4e": "Vad kan jag hjälpa till med?",
   "e6c73e602ae27cbf": "Öppnar projektväljaren",
   "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
   "38b8880647a409b9": "Byter till en ny worktree",
@@ -12605,6 +12626,7 @@
   "9b670a4e1fb62e4a": "Ta bort lite text eller en bilaga och klistra sedan in igen.",
   "3731005840e1f431": "Stoppa agenten",
   "80391d61ed9e0839": "Återuppta tråd",
+  "cdd20974b764ac9f": "Läs upp det senaste svaret och nya svar",
   "c19358bac32e58e8": "Den här anslutningen kan inte styra uppgiften. Du kan fortfarande redigera ditt utkast.",
   "9c285087ff3b7120": "Redigera uppgift",
   "2269639b96d04225": "Kunde inte starta uppgiften",
@@ -13503,7 +13525,14 @@
   "9f93cd2411723c4a": "Tryck länge på en tråd. Välj ”Mer” → ”Lägg till i grupp” eller ”Mer” → ”Grupp” om tråden redan ingår i en grupp. Förgreningar och trådar som agenten startar läggs till automatiskt. Subagenter hålls åtskilda.",
   "3842b7c563d94e76": "Tryck länge på en tråd. Öppna ”Mer” och sedan ”Organisera” om det visas. Välj ”Lägg till i grupp” eller ”Flytta till grupp”. Förgreningar och trådar som agenten startar läggs till automatiskt. Subagenter hålls åtskilda.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " tråd"], "other": [["shown"], " trådar"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " tråd"],
+        "other": [["shown"], " trådar"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
   "3e9a8eef15d24479": "Visar gruppens trådar.",
@@ -13611,6 +13640,7 @@
   "49c5e715b09877f2": ["Uppspelningshastighet: ", ["speed"], "×"],
   "60170ec8d73e9796": "Uppspelningshastighet",
   "88e63f144acff25e": "Sluta läsa upp",
+  "8636579672c72cac": "Uppläsning av nya svar är aktiverad",
   "912fdb97fe4427d7": "Avbryt talgenereringen",
   "09b131a81b2a523b": "Det gick inte att börja logga in med OpenRouter. Försök igen.",
   "02157f2744ed96c4": "OpenRouter godtog inte den här inloggningen. Logga in igen.",

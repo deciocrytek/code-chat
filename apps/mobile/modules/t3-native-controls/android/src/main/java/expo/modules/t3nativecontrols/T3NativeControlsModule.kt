@@ -3,6 +3,9 @@ package expo.modules.t3nativecontrols
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -23,10 +26,27 @@ import kotlinx.coroutines.withContext
 
 class T3NativeControlsModule : Module() {
   private var filePreviewPromise: Promise? = null
+  private val audioFocusLock = Any()
+  private var transientFocusHeld = false
+  private var transientFocusRequest: AudioFocusRequest? = null
+  private val transientFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+    when (focusChange) {
+      AudioManager.AUDIOFOCUS_LOSS,
+      AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+      AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+        synchronized(audioFocusLock) {
+          transientFocusHeld = false
+        }
+        sendEvent("onTransientAudioFocusLoss", mapOf("focusChange" to focusChange))
+      }
+    }
+  }
 
   @Suppress("TooGenericExceptionCaught") // Clear the pending promise before rethrowing.
   override fun definition() = ModuleDefinition {
     Name("T3NativeControls")
+
+    Events("onTransientAudioFocusLoss")
 
     // React Native sets this once, at launch, from the system theme rather than the app's.
     AsyncFunction("setNavigationBarStyle") { light: Boolean ->
@@ -122,6 +142,69 @@ class T3NativeControlsModule : Module() {
         ?.filesDir
         ?.resolve("t3-showcase-ready")
         ?.writeText(scene)
+    }
+
+    Function("requestTransientAudioFocus") {
+      requestTransientAudioFocus()
+    }
+
+    Function("abandonTransientAudioFocus") {
+      abandonTransientAudioFocus()
+    }
+
+    OnDestroy {
+      abandonTransientAudioFocus()
+    }
+  }
+
+  private fun requestTransientAudioFocus(): Boolean {
+    val context = appContext.reactContext ?: return false
+    val audioManager = context.getSystemService(AudioManager::class.java) ?: return false
+    synchronized(audioFocusLock) {
+      if (transientFocusHeld) return true
+      val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val attributes = AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_MEDIA)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+          .build()
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+          .setAudioAttributes(attributes)
+          .setWillPauseWhenDucked(true)
+          .setOnAudioFocusChangeListener(transientFocusListener)
+          .build()
+        transientFocusRequest = request
+        audioManager.requestAudioFocus(request)
+      } else {
+        @Suppress("DEPRECATION")
+        audioManager.requestAudioFocus(
+          transientFocusListener,
+          AudioManager.STREAM_MUSIC,
+          AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+        )
+      }
+      val granted = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+      transientFocusHeld = granted
+      if (!granted) {
+        transientFocusRequest = null
+      }
+      return granted
+    }
+  }
+
+  private fun abandonTransientAudioFocus() {
+    val context = appContext.reactContext
+    val audioManager = context?.getSystemService(AudioManager::class.java)
+    synchronized(audioFocusLock) {
+      if (audioManager != null) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          transientFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        } else if (transientFocusHeld) {
+          @Suppress("DEPRECATION")
+          audioManager.abandonAudioFocus(transientFocusListener)
+        }
+      }
+      transientFocusRequest = null
+      transientFocusHeld = false
     }
   }
 

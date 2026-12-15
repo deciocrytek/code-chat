@@ -8,6 +8,16 @@ import { File } from "expo-file-system";
 import { acquireAudioSession, releaseAudioSession } from "../../lib/audioSession";
 import { readAloudController } from "./playback";
 
+const androidAudioFocusMock = vi.hoisted(() => ({
+  requestTransientAudioFocus: vi.fn(() => true),
+  abandonTransientAudioFocus: vi.fn(),
+  addListener: vi.fn(() => ({ remove: vi.fn() })),
+}));
+
+vi.mock("expo", () => ({
+  requireOptionalNativeModule: (name: string) =>
+    name === "T3NativeControls" ? androidAudioFocusMock : null,
+}));
 vi.mock("react-native", () => ({
   AppState: {
     get currentState() {
@@ -269,6 +279,30 @@ it("cancels Android default speech while the native engine initializes", async (
   initialized.resolve([]);
   await run;
   expect(Speech.speak).not.toHaveBeenCalled();
+});
+
+it("requests Android transient audio focus before system speech and abandons it on finish", async () => {
+  using _os = vi.spyOn(Platform, "OS", "get").mockReturnValue("android");
+  androidAudioFocusMock.requestTransientAudioFocus.mockClear();
+  androidAudioFocusMock.abandonTransientAudioFocus.mockClear();
+  let finishSpeech: (() => void) | undefined;
+  vi.mocked(Speech.speak).mockImplementationOnce((_text, options) => {
+    finishSpeech = () => options?.onDone?.();
+  });
+
+  const run = readAloudController.start("android-focus", "Hello from Code Chat", {
+    ...DEFAULT_READ_ALOUD_SETTINGS,
+    provider: "system",
+    voice: "",
+  });
+  await vi.waitFor(() => {
+    expect(androidAudioFocusMock.requestTransientAudioFocus).toHaveBeenCalledTimes(1);
+    expect(Speech.speak).toHaveBeenCalled();
+  });
+  expect(androidAudioFocusMock.abandonTransientAudioFocus).not.toHaveBeenCalled();
+  finishSpeech?.();
+  await run;
+  expect(androidAudioFocusMock.abandonTransientAudioFocus).toHaveBeenCalledTimes(1);
 });
 
 it.each(["system", "xai"] as const)(

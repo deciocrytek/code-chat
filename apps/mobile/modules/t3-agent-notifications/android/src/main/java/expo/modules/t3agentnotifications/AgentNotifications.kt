@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.firebase.messaging.RemoteMessage
@@ -46,6 +47,7 @@ object AgentNotifications {
   private const val STORE = "t3-agent-notifications"
   private const val ACTIVITY_CHANNEL = "agent-activity"
   private const val ALERT_CHANNEL = "agent-alerts"
+  private const val BACKGROUND_CHANNEL = "agent-background"
   private const val ACTIVITY_TAG = "t3-agent-activity"
   private const val ALERT_TAG = "t3-agent-alert"
   private const val ALERT_THREAD_TAG = "$ALERT_TAG-thread:"
@@ -95,9 +97,133 @@ object AgentNotifications {
   }
 
   @Volatile private var threadOnScreen: String? = null
+  @Volatile private var backgroundPausedForSession: Boolean = false
 
   fun setThreadOnScreen(path: String?) {
     threadOnScreen = path
+  }
+
+  /**
+   * Posts an on-device Android alert driven by the live app connection (without requiring FCM).
+   * Suppresses the alert when the target thread is currently visible in the foreground unless
+   * [allowWhenOnScreen] is true (used by Settings' test notification).
+   */
+  @Synchronized
+  fun postLocalAlert(
+    context: Context,
+    scheme: String,
+    alertId: String,
+    title: String,
+    body: String,
+    threadPath: String?,
+    threadGroup: String?,
+    allowWhenOnScreen: Boolean = false
+  ): Boolean {
+    if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+    channels(context)
+    if (Build.VERSION.SDK_INT >= 26 &&
+      manager(context).getNotificationChannel(ALERT_CHANNEL)?.importance ==
+      NotificationManager.IMPORTANCE_NONE
+    ) {
+      return false
+    }
+    val resumed = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(
+      Lifecycle.State.RESUMED
+    )
+    val visibleThread = threadOnScreen
+    val onScreen = !allowWhenOnScreen &&
+      resumed &&
+      visibleThread != null &&
+      threadPath != null &&
+      threadPath == visibleThread
+    if (onScreen) return false
+    val data = buildMap {
+      put("alert_id", alertId)
+      put("alert_title", title)
+      put("alert_body", body)
+      if (!threadPath.isNullOrBlank()) put("alert_path", threadPath)
+      if (!threadGroup.isNullOrBlank()) put("alert_group", threadGroup)
+    }
+    postAlert(context, scheme, data, alertId)
+    return true
+  }
+
+  @Synchronized
+  fun setBackgroundKeepAlive(
+    context: Context,
+    enabled: Boolean,
+    scheme: String,
+    title: String,
+    body: String,
+    forceResume: Boolean = false
+  ): Boolean {
+    if (!enabled) {
+      backgroundPausedForSession = false
+      context.stopService(Intent(context, AgentBackgroundService::class.java))
+      return false
+    }
+    if (forceResume) {
+      backgroundPausedForSession = false
+    }
+    if (backgroundPausedForSession) return false
+    if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+      context.stopService(Intent(context, AgentBackgroundService::class.java))
+      return false
+    }
+    channels(context)
+    if (AgentBackgroundService.running) {
+      val stopIntent = PendingIntent.getBroadcast(
+        context,
+        AgentBackgroundService.NOTIFICATION_ID,
+        Intent(context, AgentBackgroundStopReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+      val notification = buildBackgroundNotification(context, scheme, title, body, stopIntent)
+      manager(context).notify(AgentBackgroundService.NOTIFICATION_ID, notification)
+      return true
+    }
+    val started = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(
+      Lifecycle.State.STARTED
+    )
+    if (!started) return false
+    val intent = Intent(context, AgentBackgroundService::class.java)
+      .putExtra(AgentBackgroundService.EXTRA_SCHEME, scheme)
+      .putExtra(AgentBackgroundService.EXTRA_TITLE, title)
+      .putExtra(AgentBackgroundService.EXTRA_BODY, body)
+    return try {
+      ContextCompat.startForegroundService(context, intent)
+      true
+    } catch (_: RuntimeException) {
+      false
+    }
+  }
+
+  @Synchronized
+  fun pauseBackgroundKeepAlive(context: Context) {
+    backgroundPausedForSession = true
+    context.stopService(Intent(context, AgentBackgroundService::class.java))
+  }
+
+  fun isBackgroundKeepAliveRunning(): Boolean = AgentBackgroundService.running
+
+  fun buildBackgroundNotification(
+    context: Context,
+    scheme: String,
+    title: String,
+    body: String,
+    stopIntent: PendingIntent
+  ): Notification {
+    channels(context)
+    return base(context, BACKGROUND_CHANNEL)
+      .setContentTitle(title.take(120))
+      .setContentText(body.take(240))
+      .setOngoing(true)
+      .setOnlyAlertOnce(true)
+      .setSilent(true)
+      .setCategory(NotificationCompat.CATEGORY_SERVICE)
+      .setContentIntent(contentIntent(context, scheme, "/", AgentBackgroundService.NOTIFICATION_ID))
+      .addAction(0, "Pause", stopIntent)
+      .build()
   }
 
   @Synchronized
@@ -391,6 +517,15 @@ object AgentNotifications {
 
   private fun channels(context: Context) {
     if (Build.VERSION.SDK_INT >= 26) {
+      val backgroundChannel = NotificationChannel(
+        BACKGROUND_CHANNEL,
+        "Background connection",
+        NotificationManager.IMPORTANCE_LOW
+      ).apply {
+        setShowBadge(false)
+        enableVibration(false)
+        setSound(null, null)
+      }
       manager(context).createNotificationChannels(
         listOf(
           NotificationChannel(ALERT_CHANNEL, "Agent alerts", NotificationManager.IMPORTANCE_HIGH),
@@ -399,6 +534,7 @@ object AgentNotifications {
             "Ongoing agent activity",
             NotificationManager.IMPORTANCE_LOW
           ),
+          backgroundChannel,
         )
       )
     }

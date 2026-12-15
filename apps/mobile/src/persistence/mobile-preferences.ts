@@ -146,6 +146,10 @@ export interface Preferences {
   readonly liveActivitiesEnabled?: boolean;
   /** Push only approvals, questions and failures; finished turns stay quiet. */
   readonly notificationsOnlyWhenNeeded?: boolean;
+  /** On-device Android notifications driven by live connections (defaults to on once granted). */
+  readonly androidLocalNotificationsEnabled?: boolean;
+  /** Android foreground service keep-alive so alerts arrive while backgrounded (defaults to on). */
+  readonly androidBackgroundConnectionEnabled?: boolean;
   readonly themeId?: MobileThemeId;
   readonly lightThemeId?: MobileThemeId;
   readonly darkThemeId?: MobileThemeId;
@@ -274,6 +278,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     pullRequestMergeMethod?: PullRequestMergeMethod;
     liveActivitiesEnabled?: boolean;
     notificationsOnlyWhenNeeded?: boolean;
+    androidLocalNotificationsEnabled?: boolean;
+    androidBackgroundConnectionEnabled?: boolean;
     themeId?: MobileThemeId;
     lightThemeId?: MobileThemeId;
     darkThemeId?: MobileThemeId;
@@ -370,6 +376,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.notificationsOnlyWhenNeeded === "boolean") {
     preferences.notificationsOnlyWhenNeeded = parsed.notificationsOnlyWhenNeeded;
+  }
+  if (typeof parsed.androidLocalNotificationsEnabled === "boolean") {
+    preferences.androidLocalNotificationsEnabled = parsed.androidLocalNotificationsEnabled;
+  }
+  if (typeof parsed.androidBackgroundConnectionEnabled === "boolean") {
+    preferences.androidBackgroundConnectionEnabled = parsed.androidBackgroundConnectionEnabled;
   }
   if (
     typeof parsed.themeId === "string" &&

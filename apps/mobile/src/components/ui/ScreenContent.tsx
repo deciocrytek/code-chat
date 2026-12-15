@@ -39,6 +39,18 @@ export function ScreenContent({
     );
   }
 
+  if (surface === "canvas") {
+    return (
+      <View
+        className={`flex-1 ${SURFACE_CLASS_NAMES[surface]}`}
+        collapsable={false}
+        onLayout={onLayout}
+      >
+        {children}
+      </View>
+    );
+  }
+
   return (
     <View className={fitToContents ? "shrink bg-header" : "flex-1 bg-header"}>
       <View

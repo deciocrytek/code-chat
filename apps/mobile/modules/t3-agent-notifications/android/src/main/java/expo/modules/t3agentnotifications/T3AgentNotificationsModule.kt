@@ -34,6 +34,45 @@ class T3AgentNotificationsModule : Module() {
       AgentNotifications.setThreadOnScreen(path)
     }
 
+    Function("postLocalAlert") {
+        scheme: String,
+        alertId: String,
+        title: String,
+        body: String,
+        threadPath: String?,
+        threadGroup: String?,
+        allowWhenOnScreen: Boolean
+      ->
+      appContext.reactContext?.let {
+        AgentNotifications.postLocalAlert(
+          it,
+          scheme,
+          alertId,
+          title,
+          body,
+          threadPath,
+          threadGroup,
+          allowWhenOnScreen,
+        )
+      } ?: false
+    }
+
+    Function("setBackgroundKeepAlive") {
+        enabled: Boolean,
+        scheme: String,
+        title: String,
+        body: String,
+        forceResume: Boolean
+      ->
+      appContext.reactContext?.let {
+        AgentNotifications.setBackgroundKeepAlive(it, enabled, scheme, title, body, forceResume)
+      } ?: false
+    }
+
+    Function("isBackgroundKeepAliveRunning") {
+      AgentNotifications.isBackgroundKeepAliveRunning()
+    }
+
     Function("openLiveUpdateSettings") {
       val context = appContext.reactContext
       if (context == null || Build.VERSION.SDK_INT < 36) {

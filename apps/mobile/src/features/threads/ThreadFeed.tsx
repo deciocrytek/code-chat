@@ -1,3 +1,5 @@
+import { SentBubbleShell } from "./SendGhostOverlay";
+import { useAndroidPressMotion } from "../../components/ui/androidPressMotion";
 import { useAtomValue } from "@effect/atom-react";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { msg, part, plural, T, useGT, useLocale, useMessages } from "gt-react-native";
@@ -210,7 +212,13 @@ import { ThreadInlineFilePreview } from "./ThreadInlineFilePreview";
 import { flattenThemeColor, themeColorWithContrast } from "../../lib/mobileTheme";
 import { PresentationSource } from "../../components/ui/NativePresentation";
 import { NativeScrollViewMarker } from "../../native/NativeScrollViewMarker";
-import Animated, { FadeIn, FadeInDown, type SharedValue } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeInDown,
+  ReduceMotion,
+  type SharedValue,
+} from "react-native-reanimated";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
@@ -441,6 +449,14 @@ const USER_BUBBLE_HORIZONTAL_PADDING = 3.5 * 3.5;
 const ASSISTANT_ROW_HORIZONTAL_PADDING = 3.5;
 // Virtualization remounts old rows; only newly created content should replay an entrance.
 const FRESH_ENTRY_WINDOW_MS = 3_000;
+const promptEntrance = FadeInDown.duration(220);
+const replyEntrance =
+  Platform.OS === "android"
+    ? FadeInDown.withInitialValues({ opacity: 0, transform: [{ translateY: 8 }] })
+        .duration(210)
+        .easing(Easing.out(Easing.cubic))
+        .reduceMotion(ReduceMotion.System)
+    : FadeIn.duration(220);
 function isFreshTimestamp(input: string): boolean {
   const timestamp = Date.parse(input);
   return Number.isFinite(timestamp) && Date.now() - timestamp < FRESH_ENTRY_WINDOW_MS;
@@ -587,6 +603,7 @@ function AssistantForkButton(props: {
     capabilities: support.providerSession?.capabilities,
   });
   const runId = props.projectedItem.item.runId;
+  const pressMotion = useAndroidPressMotion(0.84);
 
   if (!canFork || runId === null) return null;
 
@@ -595,7 +612,15 @@ function AssistantForkButton(props: {
       accessibilityRole="button"
       accessibilityLabel={gt`Fork from this response`}
       disabled={busy}
+      android_ripple={
+        Platform.OS === "android"
+          ? { borderless: true, radius: Math.round(props.buttonSize / 2) }
+          : undefined
+      }
+      onPressIn={pressMotion.onPressIn}
+      onPressOut={pressMotion.onPressOut}
       onPress={() => {
+        pressMotion.pulse();
         const targetThreadId = ThreadId.make(uuidv4());
         const stillOnSourcePage = watchShownPage();
         setBusy(true);
@@ -647,12 +672,14 @@ function AssistantForkButton(props: {
       {busy ? (
         <AppActivityIndicator size="small" />
       ) : (
-        <SymbolView
-          name="arrow.triangle.branch"
-          size={props.iconSize}
-          tintColor={props.iconColor}
-          type="monochrome"
-        />
+        <Animated.View style={pressMotion.animatedStyle}>
+          <SymbolView
+            name="arrow.triangle.branch"
+            size={props.iconSize}
+            tintColor={props.iconColor}
+            type="monochrome"
+          />
+        </Animated.View>
       )}
     </Pressable>
   );
@@ -665,13 +692,22 @@ function AssistantShareButton(props: {
   readonly iconSize: number;
 }) {
   const gt = useGT();
+  const pressMotion = useAndroidPressMotion(0.84);
   if (props.text.trim().length === 0) return null;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={gt`Share response`}
+      android_ripple={
+        Platform.OS === "android"
+          ? { borderless: true, radius: Math.round(props.buttonSize / 2) }
+          : undefined
+      }
+      onPressIn={pressMotion.onPressIn}
+      onPressOut={pressMotion.onPressOut}
       onPress={() => {
+        pressMotion.pulse();
         void Haptics.selectionAsync();
         Share.share({ message: props.text }).catch((cause: unknown) =>
           console.error("Failed to share response.", cause),
@@ -684,12 +720,14 @@ function AssistantShareButton(props: {
           : undefined
       }
     >
-      <SymbolView
-        name="square.and.arrow.up"
-        size={props.iconSize}
-        tintColor={props.iconColor}
-        type="monochrome"
-      />
+      <Animated.View style={pressMotion.animatedStyle}>
+        <SymbolView
+          name="square.and.arrow.up"
+          size={props.iconSize}
+          tintColor={props.iconColor}
+          type="monochrome"
+        />
+      </Animated.View>
     </Pressable>
   );
 }
@@ -1773,7 +1811,10 @@ function useMarkdownStyles(): MarkdownStyleSets {
         dividerColor: markdownHrColor,
         contextChipBorderColor,
         fontSize: nativeMarkdownTypography.fontSize,
-        lineHeight: nativeMarkdownTypography.lineHeight,
+        lineHeight:
+          Platform.OS === "android"
+            ? Math.round(nativeMarkdownTypography.fontSize * 1.56)
+            : nativeMarkdownTypography.lineHeight,
         headingFontSizes: nativeMarkdownTypography.headingFontSizes,
         fontFamily: regularFontFamily,
         headingFontFamily: boldFontFamily,
@@ -1914,7 +1955,7 @@ function ThreadAutomationMessageRow(props: {
   return (
     <View className="mb-2 items-end">
       <View
-        className="min-w-0 rounded-[20px]"
+        className={Platform.OS === "android" ? "min-w-0 rounded-[23px]" : "min-w-0 rounded-[20px]"}
         style={{
           backgroundColor: props.bubbleColor,
           maxWidth: props.bubbleMaxWidth,
@@ -2604,6 +2645,10 @@ function renderFeedEntry(
             message.projectedItem?.item.status === "pending",
             props.m,
           );
+      const pending =
+        entry.pendingMessage && !entry.acknowledged && entry.id !== props.pendingFoldMessageId;
+      const showTime =
+        Platform.OS !== "android" || intentBadge || pending || presentation.attribution !== null;
       const referenceIds = new Set(
         collectComposerContextReferences(renderedText).map((reference) => reference.contextId),
       );
@@ -2649,7 +2694,7 @@ function renderFeedEntry(
         <Animated.View
           // A prompt sits close to its own response; the answer's margin separates turns.
           className={cn("items-end", props.userMessageGrouping.groupedWithNext ? "mb-1" : "mb-2")}
-          {...(enterAnimated ? { entering: FadeInDown.duration(220) } : {})}
+          {...(enterAnimated && Platform.OS !== "android" ? { entering: promptEntrance } : {})}
         >
           {presentation.attribution === "t3code" ? (
             <Text className="mb-1 pr-1 font-t3-medium text-2xs text-foreground-muted opacity-60">
@@ -2705,8 +2750,17 @@ function renderFeedEntry(
             </View>
           ) : null}
           {hasBubble ? (
-            <View
-              className="min-w-0 rounded-[20px]"
+            <SentBubbleShell
+              // Match any fresh user bubble (pending or already server-acknowledged) so fast
+              // local replies and brand-new threads never miss the flight handoff.
+              eligible={Platform.OS === "android" && enterAnimated && !presentation.attribution}
+              environmentId={String(props.environmentId)}
+              threadKey={scopedThreadKey(props.environmentId, props.threadId)}
+              messageId={message.id}
+              text={renderedText}
+              className={
+                Platform.OS === "android" ? "min-w-0 rounded-[23px]" : "min-w-0 rounded-[20px]"
+              }
               style={{
                 backgroundColor: voiceOnly ? undefined : userBubbleColor,
                 maxWidth: props.duoColumns ? "85%" : props.userBubbleMaxWidth,
@@ -2848,10 +2902,17 @@ function renderFeedEntry(
                   ) : null}
                 </View>
               ) : null}
-            </View>
+            </SentBubbleShell>
           ) : null}
           {bubbleBodyVisible ? (
-            <View className="mt-1 flex-row items-center justify-end gap-1 pr-0.5">
+            <Animated.View
+              entering={
+                Platform.OS === "android" && enterAnimated && !presentation.attribution
+                  ? FadeIn.delay(420).duration(200).reduceMotion(ReduceMotion.System)
+                  : undefined
+              }
+              className="mt-1 flex-row items-center justify-end gap-1 pr-0.5"
+            >
               {foldRowId !== null && senderRef ? (
                 <OpenSenderThreadButton
                   environmentId={senderRef.environmentId}
@@ -2881,13 +2942,13 @@ function renderFeedEntry(
                   ·
                 </Text>
               ) : null}
-              <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
-                {entry.pendingMessage &&
-                !entry.acknowledged &&
-                entry.id !== props.pendingFoldMessageId
-                  ? m(msg({ context: "message not yet sent" })`Pending`)
-                  : props.formatMessageTime(message.createdAt)}
-              </Text>
+              {showTime ? (
+                <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+                  {pending
+                    ? m(msg({ context: "message not yet sent" })`Pending`)
+                    : props.formatMessageTime(message.createdAt)}
+                </Text>
+              ) : null}
               {props.onEditPendingMessage !== null &&
               entry.pendingMessage &&
               !entry.acknowledged &&
@@ -2924,7 +2985,7 @@ function renderFeedEntry(
                   tintColor={iconSubtleColor}
                 />
               ) : null}
-            </View>
+            </Animated.View>
           ) : null}
         </Animated.View>
       );
@@ -2935,16 +2996,27 @@ function renderFeedEntry(
     }
 
     const readAloudId = `${props.environmentId}:${props.threadId}:${message.id}`;
+    const speechButton =
+      showAssistantMeta && (Platform.OS !== "android" || renderedText.trim()) ? (
+        <ReadAloudButton
+          id={readAloudId}
+          text={renderedText}
+          buttonSize={props.replyActionSize.button}
+          iconSize={props.replyActionSize.icon}
+        />
+      ) : null;
     const enterAnimated = isFreshTimestamp(message.createdAt);
     return (
       <Animated.View
         className={cn(
           showAssistantMeta && !(message.runId && props.failedRunIds.has(message.runId))
-            ? "mb-5 px-1"
+            ? Platform.OS === "android"
+              ? "mb-7 px-1"
+              : "mb-5 px-1"
             : "mb-1 px-1",
           hasWideBlock && "w-full",
         )}
-        {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
+        {...(enterAnimated ? { entering: replyEntrance } : {})}
       >
         {renderedText.trim().length > 0 ? (
           <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
@@ -2971,7 +3043,13 @@ function renderFeedEntry(
           onPlaybackStart={props.onPlaybackStart}
         />
         {showAssistantMeta ? (
-          <View className="mt-1 flex-row items-center gap-1">
+          <View
+            className={
+              Platform.OS === "android"
+                ? "mt-1 -ml-3 flex-row flex-wrap items-center"
+                : "mt-1 flex-row items-center gap-1"
+            }
+          >
             <CopyTextButton
               accessibilityLabel={m(msg("Copy message"))}
               text={renderedText}
@@ -2980,6 +3058,7 @@ function renderFeedEntry(
               buttonSize={props.replyActionSize.button}
               iconSize={props.replyActionSize.icon}
             />
+            {Platform.OS === "android" ? speechButton : null}
             <AssistantShareButton
               text={renderedText}
               iconColor={iconSubtleColor}
@@ -2996,15 +3075,12 @@ function renderFeedEntry(
                 sourceTitle={props.threadTitle}
               />
             ) : null}
-            <ReadAloudButton
-              id={readAloudId}
-              text={renderedText}
-              buttonSize={props.replyActionSize.button}
-              iconSize={props.replyActionSize.icon}
-            />
-            <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
-              {props.formatMessageTime(message.updatedAt)}
-            </Text>
+            {Platform.OS !== "android" ? speechButton : null}
+            {Platform.OS !== "android" ? (
+              <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+                {props.formatMessageTime(message.updatedAt)}
+              </Text>
+            ) : null}
           </View>
         ) : null}
       </Animated.View>
@@ -3660,7 +3736,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const usesNativeAutomaticInsets =
     props.usesAutomaticContentInsets === true && Platform.OS === "ios";
   // Without the native contentInset, a list-header spacer clears the bar the column lays content under.
-  const topContentInset = usesNativeAutomaticInsets ? 0 : columnTopInset;
+  const topContentInset = usesNativeAutomaticInsets
+    ? 0
+    : Platform.OS === "android"
+      ? barInset + 10
+      : columnTopInset;
   const anchorTopInset = usesNativeAutomaticInsets ? barInset : topContentInset;
 
   const theme = useUniwindTheme();
@@ -3670,7 +3750,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const replyActionSize = useMemo(
     () =>
       Platform.OS === "android"
-        ? { button: androidButtonSize, icon: androidIconSize }
+        ? { button: androidButtonSize, icon: androidIconSize + 2 }
         : { button: 28, icon: 13 },
     [androidButtonSize, androidIconSize],
   );
@@ -4732,7 +4812,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     historyLoading,
   ]);
   const failedRunIds = failedFeedRunIds(props.feed, props.latestRun);
-  const terminalAssistantMessageIds = (() => {
+  const terminalAssistantMessageIds = useMemo(() => {
     const terminalIdsByTurn = new Map<RunId, string>();
     for (const entry of props.feed) {
       if (entry.type === "message" && entry.message.role === "assistant" && entry.message.runId) {
@@ -4740,7 +4820,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       }
     }
     return new Set(terminalIdsByTurn.values());
-  })();
+  }, [props.feed]);
   // An interrupted run unfolds; a run that is no longer latest folds back.
   const [previousLatestRun, setPreviousLatestRun] = useState(props.latestRun);
   if (previousLatestRun !== props.latestRun) {

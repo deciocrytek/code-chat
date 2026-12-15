@@ -12,6 +12,7 @@ import { InspectorCloseContext } from "../../features/layout/inspector-bar-store
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { AndroidHeaderIconButton, AndroidScreenHeader } from "./AndroidScreenHeader.android";
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
+import { AndroidFloatingHeaderContext } from "./AndroidFloatingHeaderContext";
 import { SymbolView } from "./AppSymbol";
 import { AppText } from "./AppText";
 import { ScreenHeaderButton } from "./ScreenHeaderButton.android";
@@ -88,6 +89,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
   const { height, paddingTop, paddingBottom } = useToolbarLayout(props.sheet || inFormSheet);
   const { themeVariables } = useAppearancePreferences();
   const inWorkspace = useHasWorkspaceAppBar();
+  const inFloatingHeader = use(AndroidFloatingHeaderContext);
   const sidebarToggle = useSidebarToggle();
   const closeInspector = use(InspectorCloseContext);
   // A bottom sheet owns the pull at its top, so refresh needs a button there.
@@ -168,26 +170,98 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
       actions={menuActionsFromAppBarItems(titleMenu)}
       onPressAction={({ nativeEvent }) => selectMenuItem(titleMenu, nativeEvent.event)}
     >
-      <View className="flex-row items-center gap-1.5">
-        <AppText textRole="title" numberOfLines={1} className="shrink text-header-foreground">
+      <View className="flex-row items-center gap-1">
+        <AppText
+          textRole={inFloatingHeader ? undefined : "headline"}
+          numberOfLines={1}
+          className={
+            inFloatingHeader
+              ? "shrink text-[14px] font-t3-semibold leading-[18px] text-header-foreground"
+              : "shrink font-t3-medium text-header-foreground"
+          }
+        >
           {props.title}
         </AppText>
-        <SymbolView name="chevron.down" size={12} tintColorClassName="accent-icon-muted" />
+        {inFloatingHeader ? null : (
+          <SymbolView name="chevron.down" size={12} tintColorClassName="accent-icon-muted" />
+        )}
       </View>
       {props.subtitle ? (
-        <AppText
-          textRole="label"
-          numberOfLines={1}
-          className={props.subtitleAccent ? "text-primary-text" : "text-foreground-muted"}
-        >
-          {props.subtitle}
-        </AppText>
+        inFloatingHeader && props.subtitle.includes(" · ") ? (
+          <View className="flex-row items-center gap-1.5">
+            <View className="min-w-0 shrink flex-row items-center gap-1">
+              <SymbolView name="folder" size={11} tintColorClassName="accent-foreground-muted" />
+              <AppText
+                numberOfLines={1}
+                className="shrink text-[12px] leading-[15px] text-foreground-muted"
+              >
+                {props.subtitle.split(" · ")[0]}
+              </AppText>
+            </View>
+            <View className="min-w-0 shrink flex-row items-center gap-1">
+              <View className="size-[6px] rounded-full" style={{ backgroundColor: "#22c55e" }} />
+              <AppText
+                numberOfLines={1}
+                className={
+                  props.subtitleAccent
+                    ? "shrink text-[12px] leading-[15px] text-primary-text"
+                    : "shrink text-[12px] leading-[15px] text-foreground-muted"
+                }
+              >
+                {props.subtitle.split(" · ").slice(1).join(" · ")}
+              </AppText>
+            </View>
+          </View>
+        ) : (
+          <AppText
+            textRole={inFloatingHeader ? undefined : "label"}
+            numberOfLines={1}
+            className={
+              inFloatingHeader
+                ? props.subtitleAccent
+                  ? "text-[12px] leading-[15px] text-primary-text"
+                  : "text-[12px] leading-[15px] text-foreground-muted"
+                : props.subtitleAccent
+                  ? "text-primary-text"
+                  : "text-foreground-muted"
+            }
+          >
+            {props.subtitle}
+          </AppText>
+        )
       ) : null}
     </AndroidAnchoredMenu>
   ) : (
     props.titleContent
   );
-  const menuView = props.menus?.map((menu) => (
+  const threadMenus = props.titleMenu && props.menus?.length ? props.menus : null;
+  const menus = threadMenus
+    ? [
+        {
+          title: gt`More actions`,
+          icon: "ellipsis" as const,
+          status: undefined,
+          items: [
+            ...threadMenus.map((menu, index) => ({
+              id: `thread-tools-${index}`,
+              title: menu.title,
+              icon: typeof menu.icon === "string" ? menu.icon : menu.icon.android,
+              items: menu.items,
+            })),
+            ...(props.actions ?? [])
+              .filter((action) => action.overflowOnly)
+              .map((action, index) => ({
+                id: `thread-action-${index}`,
+                title: action.accessibilityLabel,
+                subtitle: action.subtitle,
+                disabled: action.disabled,
+                onPress: action.onPress,
+              })),
+          ],
+        },
+      ]
+    : props.menus;
+  const menuView = menus?.map((menu) => (
     <AndroidAnchoredMenu
       key={menu.title}
       actions={menuActionsFromAppBarItems(menu.items)}
@@ -229,6 +303,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
       titleContent={titleContent}
       subtitle={props.subtitle}
       subtitleAccent={props.subtitleAccent}
+      floating={inFloatingHeader && !props.sheet && !props.embedded}
       onBack={props.onClose ? undefined : props.onBack}
       leading={
         (props.onClose ? (
@@ -260,7 +335,9 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
               },
               ...(actions ?? []),
             ]
-          : actions
+          : threadMenus
+            ? actions?.filter((action) => !action.overflowOnly)
+            : actions
       }
       trailing={
         menuView?.length || props.trailing || props.confirm || closeInspector ? (

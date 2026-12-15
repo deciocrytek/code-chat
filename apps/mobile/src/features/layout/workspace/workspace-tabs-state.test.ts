@@ -112,9 +112,21 @@ vi.mock("../../../components/ui/NativeThemeHost.android", () => ({
     createElement("div", null, children),
 }));
 vi.mock("../../../state/workspace", () => ({
-  useWorkspaceState: () => ({ state: { hasConnections: true } }),
+  useWorkspaceConnectionState: () => ({ hasConnections: true }),
+}));
+vi.mock("react-native-reanimated", () => ({
+  default: {
+    View: ({ children }: { readonly children?: ReactNode }) => createElement("div", null, children),
+  },
+  ReduceMotion: { System: "system" },
+  useAnimatedStyle: () => ({}),
+  useSharedValue: (initial: unknown) => ({ value: initial, set: () => undefined }),
+  withSequence: (...values: unknown[]) => values.at(-1),
+  withSpring: (value: unknown) => value,
+  withTiming: (value: unknown) => value,
 }));
 vi.mock("react-native", () => ({
+  Platform: { OS: "android" },
   BackHandler: {
     addEventListener: (_event: string, listener: () => boolean) => {
       mocks.backListeners.add(listener);
@@ -192,6 +204,10 @@ vi.mock("./WorkspaceExtraTab", () => ({
 }));
 vi.mock("../../../native/StackHeader", () => ({ NativeStackScreenOptions: () => null }));
 vi.mock("../../../components/ui/AppBar", () => ({ AppBar: () => null }));
+vi.mock("../../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
+vi.mock("../../../components/ui/AppText", () => ({
+  AppText: ({ children }: { children?: ReactNode }) => createElement("span", null, children),
+}));
 vi.mock("../WorkspaceEmptyDetail", () => ({ WorkspaceEmptyDetail: () => null }));
 vi.mock("../../../components/ui/ScreenContent", () => ({
   ScreenContent: ({ children }: { children: ReactNode }) => createElement("div", null, children),

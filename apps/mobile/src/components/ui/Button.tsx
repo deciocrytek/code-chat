@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
+import { Platform, Pressable } from "react-native";
+import Animated from "react-native-reanimated";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
-import { Pressable } from "react-native";
+import { useAndroidPressMotion } from "./androidPressMotion";
 import { AppActivityIndicator } from "./AppActivityIndicator";
 import { AppText } from "./AppText";
 import { cn } from "../../lib/cn";
@@ -31,43 +33,55 @@ const TONE_CLASS_NAMES = {
 export function Button(props: ButtonProps) {
   const [containerClassName, labelClassName] = TONE_CLASS_NAMES[props.tone ?? "secondary"];
   const disabled = Boolean(props.disabled || props.loading);
+  const pressMotion = useAndroidPressMotion(0.95);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={props.accessibilityLabel ?? props.label}
-      accessibilityHint={props.accessibilityHint}
-      accessibilityState={{ disabled, busy: Boolean(props.loading) }}
-      disabled={disabled}
-      onPress={props.onPress}
-      className={cn(
-        "flex-row items-center justify-center gap-2 rounded-full active:opacity-70",
-        props.size === "compact" ? "min-h-10 px-5" : "min-h-[44px] px-6 android:min-h-[48px]",
-        props.fullWidth ? "w-full" : "self-start",
-        disabled ? "bg-subtle-strong" : containerClassName,
-        props.disabled && "opacity-50",
-      )}
+    <Animated.View
+      className={props.fullWidth ? "w-full" : "self-start"}
+      style={pressMotion.animatedStyle}
     >
-      {props.loading ? (
-        <AppActivityIndicator colorClassName="accent-foreground-muted" />
-      ) : props.leading ? (
-        props.leading
-      ) : props.icon ? (
-        <SymbolView
-          name={props.icon}
-          size={18}
-          tintColorClassName={
-            disabled ? "accent-foreground-muted" : labelClassName.replace("text-", "accent-")
-          }
-        />
-      ) : null}
-      <AppText
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={props.accessibilityLabel ?? props.label}
+        accessibilityHint={props.accessibilityHint}
+        accessibilityState={{ disabled, busy: Boolean(props.loading) }}
+        disabled={disabled}
+        android_ripple={Platform.OS === "android" ? { foreground: true } : undefined}
+        onPressIn={pressMotion.onPressIn}
+        onPressOut={pressMotion.onPressOut}
+        onPress={() => {
+          pressMotion.pulse();
+          props.onPress();
+        }}
         className={cn(
-          "min-w-0 shrink text-center font-t3-medium",
-          disabled ? "text-foreground-muted" : labelClassName,
+          "flex-row items-center justify-center gap-2 overflow-hidden rounded-full active:opacity-70",
+          props.size === "compact" ? "min-h-10 px-5" : "min-h-[44px] px-6 android:min-h-[48px]",
+          props.fullWidth ? "w-full" : "self-start",
+          disabled ? "bg-subtle-strong" : containerClassName,
+          props.disabled && "opacity-50",
         )}
       >
-        {props.label}
-      </AppText>
-    </Pressable>
+        {props.loading ? (
+          <AppActivityIndicator colorClassName="accent-foreground-muted" />
+        ) : props.leading ? (
+          props.leading
+        ) : props.icon ? (
+          <SymbolView
+            name={props.icon}
+            size={18}
+            tintColorClassName={
+              disabled ? "accent-foreground-muted" : labelClassName.replace("text-", "accent-")
+            }
+          />
+        ) : null}
+        <AppText
+          className={cn(
+            "min-w-0 shrink text-center font-t3-medium",
+            disabled ? "text-foreground-muted" : labelClassName,
+          )}
+        >
+          {props.label}
+        </AppText>
+      </Pressable>
+    </Animated.View>
   );
 }

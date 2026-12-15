@@ -21,6 +21,11 @@ import { environmentSession } from "../../state/session";
 import { createAudioPlaybackSession, disposeAudioPlayer } from "../../lib/audioSession";
 import { uuidv4 } from "../../lib/uuid";
 import { runSpeech } from "../voice-input/voiceDestination";
+import {
+  abandonAndroidTransientAudioFocus,
+  requestAndroidTransientAudioFocus,
+  subscribeAndroidTransientAudioFocusLoss,
+} from "./androidAudioFocus";
 
 function pauseInBackground(settings: ReadAloudSettings) {
   const shouldPause = !settings.backgroundPlayback && AppState.currentState !== "active";
@@ -46,6 +51,17 @@ function systemPlayback(text: string, settings: ReadAloudSettings): SpeechPlayba
   let offset = 0;
   let generation = 0;
   const listeners = new Set<(word: SpokenWord | null) => void>();
+  let focusHeld = false;
+  const releaseAndroidFocus = () => {
+    if (!focusHeld) return;
+    focusHeld = false;
+    abandonAndroidTransientAudioFocus();
+  };
+  const stopFocusLoss = subscribeAndroidTransientAudioFocusLoss(() => {
+    if (!focusHeld) return;
+    focusHeld = false;
+    readAloudController.pause();
+  });
   const player = {
     play() {
       if (pauseInBackground(settings)) return;
@@ -56,6 +72,9 @@ function systemPlayback(text: string, settings: ReadAloudSettings): SpeechPlayba
       started = true;
       const current = ++generation;
       const start = offset;
+      if (Platform.OS === "android") {
+        focusHeld = requestAndroidTransientAudioFocus() || focusHeld;
+      }
       Speech.speak(text.slice(start), {
         ...(settings.voice ? { voice: settings.voice } : {}),
         ...(settings.language !== "auto" ? { language: settings.language } : {}),
@@ -68,10 +87,16 @@ function systemPlayback(text: string, settings: ReadAloudSettings): SpeechPlayba
           for (const listener of listeners) listener(word);
         },
         onDone: () => {
-          if (current === generation) done();
+          if (current === generation) {
+            releaseAndroidFocus();
+            done();
+          }
         },
         onError: (error) => {
-          if (current === generation) fail(error);
+          if (current === generation) {
+            releaseAndroidFocus();
+            fail(error);
+          }
         },
       });
     },
@@ -80,6 +105,7 @@ function systemPlayback(text: string, settings: ReadAloudSettings): SpeechPlayba
       else {
         generation++;
         void Speech.stop().catch(fail);
+        releaseAndroidFocus();
       }
     },
   };
@@ -100,9 +126,11 @@ function systemPlayback(text: string, settings: ReadAloudSettings): SpeechPlayba
     pause: () => session.pause(),
     stop: () => {
       stopWatching();
+      stopFocusLoss();
       session.pause();
       generation++;
       void Speech.stop().catch(() => {});
+      releaseAndroidFocus();
       done();
     },
     finished,

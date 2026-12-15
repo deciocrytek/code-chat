@@ -1,7 +1,7 @@
 import { READ_ALOUD_SPEEDS, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { memo, useEffect, useSyncExternalStore } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import Animated, {
   Easing,
   FadeInDown,
@@ -14,6 +14,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { ComposerSurface } from "../../components/ComposerSurface";
+import { useAndroidPressMotion } from "../../components/ui/androidPressMotion";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -21,6 +22,7 @@ import { Menu } from "../../components/ui/Menu";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { stopListening } from "./conversationListening";
 import { alertReadAloudError } from "./ReadAloudButton";
 import { useReadAloudSettings } from "./useReadAloudSettings";
 import { readAloudController } from "./playback";
@@ -77,6 +79,7 @@ function ReadAloudBarControls(props: {
   const silent = useSharedValue(SILENT_LEVELS);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- feeds the playback's loudness to the waveform's shared value, which moves the bars without re-rendering
   useEffect(() => {
+    if (Platform.OS === "android") return;
     let history = SILENT_LEVELS;
     return readAloudController.subscribeLevel((level) => {
       history = [...history.slice(1), level];
@@ -98,7 +101,9 @@ function ReadAloudBarControls(props: {
       <View
         accessibilityRole="toolbar"
         accessibilityLabel={gt`Read aloud`}
-        className="h-11 flex-row items-center"
+        className={
+          Platform.OS === "android" ? "h-12 flex-row items-center" : "h-11 flex-row items-center"
+        }
       >
         {status === "loading" ? (
           <View
@@ -154,7 +159,9 @@ function ReadAloudBarControls(props: {
             </Text>
           )}
         </View>
-        <ReadAloudWaveform levels={status === "playing" ? levels : silent} />
+        {Platform.OS !== "android" ? (
+          <ReadAloudWaveform levels={status === "playing" ? levels : silent} />
+        ) : null}
         <Menu
           accessible
           accessibilityRole="button"
@@ -180,7 +187,11 @@ function ReadAloudBarControls(props: {
             />
           </View>
         </Menu>
-        <BarButton label={gt`Stop reading`} icon="stop.fill" onPress={readAloudController.stop} />
+        <BarButton
+          label={gt`Stop reading`}
+          icon="stop.fill"
+          onPress={Platform.OS === "android" ? stopListening : readAloudController.stop}
+        />
       </View>
     </ComposerSurface>
   );
@@ -191,19 +202,32 @@ function BarButton(props: {
   readonly icon: AppSymbolName;
   readonly onPress: () => void;
 }) {
+  const pressMotion = useAndroidPressMotion(0.84);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={props.label}
-      className="h-11 w-11 items-center justify-center active:opacity-70"
-      onPress={props.onPress}
+      android_ripple={Platform.OS === "android" ? { borderless: true, radius: 22 } : undefined}
+      className={
+        Platform.OS === "android"
+          ? "size-12 items-center justify-center active:opacity-70"
+          : "h-11 w-11 items-center justify-center active:opacity-70"
+      }
+      onPressIn={pressMotion.onPressIn}
+      onPressOut={pressMotion.onPressOut}
+      onPress={() => {
+        pressMotion.pulse();
+        props.onPress();
+      }}
     >
-      <SymbolView
-        name={props.icon}
-        size={13}
-        tintColorClassName="accent-foreground-secondary"
-        type="monochrome"
-      />
+      <Animated.View style={pressMotion.animatedStyle}>
+        <SymbolView
+          name={props.icon}
+          size={Platform.OS === "android" ? 19 : 13}
+          tintColorClassName="accent-foreground-secondary"
+          type="monochrome"
+        />
+      </Animated.View>
     </Pressable>
   );
 }
