@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 7.x has no adaptive icons: a white rounded tile with the same mark. -->
+<!-- Android 7.x has no adaptive icons: a dark rounded tile with the same Comment Bubble mark. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/codeChatIconBackground"/>
+            <gradient
+                android:type="linear"
+                android:angle="315"
+                android:startColor="#1C1C20"
+                android:endColor="#070709" />
             <corners android:radius="24dp"/>
         </shape>
     </item>

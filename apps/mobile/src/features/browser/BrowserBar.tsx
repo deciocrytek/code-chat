@@ -207,7 +207,7 @@ function BrowserBar(
                 }}
                 placeholder={gt`Enter a URL`}
                 placeholderTextColor={themeColorWithAlpha(inkColor, 0.45)}
-                selectionColor={themeVariables["--color-primary"]}
+                selectionColor={themeColorWithAlpha(themeVariables["--color-primary"], 0.32)}
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="url"

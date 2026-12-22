@@ -35,6 +35,22 @@ behavior that is easy to break:
   `NativeScrollView` (lint enforces this): shifting via bounds origin rather than content offset
   avoids React Native layout passes resetting scroll position under the side bar.
 
+## Android back previews
+
+Android previews a back swipe only if it knows before the swipe that no JavaScript will handle it: one enabled
+callback without progress handling hides every preview, including the one of the home screen. So Back belongs to
+Android by default and JavaScript has to claim it. Anything that takes Back for itself uses
+[`useHardwareBack`](../../apps/mobile/src/lib/backHandler.ts) or `useHoldBackForJs`; a bare `BackHandler` listener
+is skipped whenever Android pops the page itself.
+
+- Workspace pages run on the screens v5 stack ([`AndroidCardStack`](../../apps/mobile/src/native/AndroidCardStack.tsx)),
+  whose pop can be scrubbed. Sheets and modals stay on the legacy stack around it, so its host fragment must be the
+  primary navigation fragment or Back never reaches the inner stack.
+- Native dismissal arrives twice: when the swipe commits, to update history, and once the page has left, to unmount it.
+- The v5 stack only pushes and pops at its top, and cannot pop its root.
+- In a compact window Home draws the Settings list as one of its tabs, as on iOS. The `Settings` route stays in the
+  history but gets no card, so a tab switch never pushes a page and Home owns the only tab bar.
+
 ## Native media presentations
 
 - iOS uses AVKit for full-screen video, Quick Look for documents, and our own

@@ -1,6 +1,7 @@
 const { withMainActivity } = require("expo/config-plugins");
 
 // RN 0.85 registers back dispatch only on Android 16 with targetSdk 36; Android 13-15 otherwise bypass JS.
+// Either callback hides every back preview while enabled, so both follow T3BackGate.
 
 const CALLBACK_PROPERTY = `
   // Routes predictive-back gestures to JS on Android 13-15, where react-native
@@ -10,15 +11,32 @@ const CALLBACK_PROPERTY = `
     override fun handleOnBackPressed() {
       isEnabled = false
       onBackPressed()
-      isEnabled = true
+      isEnabled = T3BackGate.jsHandlesBack
     }
+  }
+
+  // React Native's own callback on Android 16+ is private and stays enabled.
+  private val reactBackCallback: OnBackPressedCallback? by lazy {
+    runCatching {
+      ReactActivity::class.java.getDeclaredField("mBackPressedCallback")
+        .apply { isAccessible = true }
+        .get(this) as OnBackPressedCallback
+    }.onFailure { Log.w("MainActivity", "Back previews are off: React Native's callback moved", it) }
+      .getOrNull()
+  }
+
+  // A property because T3BackGate holds it weakly.
+  private val backGateHost = T3BackGate.Host { handles ->
+    predictiveBackCompatCallback.isEnabled = handles
+    reactBackCallback?.isEnabled = handles
   }
 `;
 
 const CALLBACK_REGISTRATION = `
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) {
       onBackPressedDispatcher.addCallback(this, predictiveBackCompatCallback)
-    }`;
+    }
+    T3BackGate.attach(backGateHost)`;
 
 // Disable the compat callback during default back handling to prevent dispatcher recursion.
 const INVOKE_DEFAULT_WRAPPER = `override fun invokeDefaultOnBackPressed() {
@@ -26,7 +44,8 @@ const INVOKE_DEFAULT_WRAPPER = `override fun invokeDefaultOnBackPressed() {
     try {
       invokeDefaultOnBackPressedLegacy()
     } finally {
-      predictiveBackCompatCallback.isEnabled = true
+      // React Native enables its callback again after the default handling.
+      backGateHost.setJsHandlesBack(T3BackGate.jsHandlesBack)
     }
   }
 
@@ -60,7 +79,7 @@ module.exports = function withAndroidPredictiveBackCompat(config) {
     contents = insertAfter(
       contents,
       "import android.os.Bundle",
-      "\nimport androidx.activity.OnBackPressedCallback",
+      "\nimport android.util.Log\nimport androidx.activity.OnBackPressedCallback\nimport expo.modules.t3nativecontrols.T3BackGate",
       "the android.os.Bundle import",
     );
     contents = insertAfter(

@@ -74,6 +74,15 @@ vi.mock("@legendapp/list/react-native", () => ({
     </div>
   ),
 }));
+vi.mock("react-native-reanimated", () => ({
+  default: { View: ({ children }: { children?: ReactNode }) => <div>{children}</div> },
+  ReduceMotion: { System: "system" },
+  useAnimatedStyle: () => ({}),
+  useSharedValue: (initial: unknown) => ({ value: initial, set: () => undefined }),
+  withSequence: (...values: unknown[]) => values.at(-1),
+  withSpring: (value: unknown) => value,
+  withTiming: (value: unknown) => value,
+}));
 vi.mock("expo-file-system", () => ({
   Directory: class {
     create() {}

@@ -182,7 +182,7 @@ const clerkColorsFor = (appearance: MobileThemeAppearance) => {
     appearance,
   );
   return {
-    primary: variables["--color-primary"],
+    primary: variables["--color-prominent-action"],
     background: variables["--color-sheet-solid"],
     input: variables["--color-input"],
     danger: variables["--color-danger-foreground"],
@@ -190,11 +190,11 @@ const clerkColorsFor = (appearance: MobileThemeAppearance) => {
     warning: variables["--color-warning-foreground"],
     foreground: variables["--color-foreground"],
     mutedForeground: variables["--color-foreground-muted"],
-    primaryForeground: variables["--color-primary-foreground"],
+    primaryForeground: variables["--color-prominent-action-foreground"],
     inputForeground: variables["--color-foreground"],
     neutral: variables["--color-secondary"],
     border: variables["--color-border"],
-    ring: variables["--color-focus"],
+    ring: variables["--color-prominent-action"],
     muted: variables["--color-subtle"],
     shadow: variables["--color-primary-shadow"],
   };

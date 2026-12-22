@@ -10,7 +10,6 @@ import { Platform, View } from "react-native";
 
 import { AndroidFloatingHeaderContext } from "../../components/ui/AndroidFloatingHeaderContext";
 import { ScreenContent } from "../../components/ui/ScreenContent";
-import { AndroidThreadTabFrame } from "./AndroidThreadTabBar";
 import { ThreadDetailScreen, type ThreadDetailScreenProps } from "./ThreadDetailScreen";
 
 type ThreadScreenContent =
@@ -122,18 +121,16 @@ function ThreadScreenOutlet() {
   const floatingHeader = Platform?.OS === "android";
   if (floatingHeader) {
     return (
-      <AndroidThreadTabFrame>
-        <View className="relative flex-1 bg-thread-canvas">
-          <ScreenContent surface="canvas">
-            {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
-          </ScreenContent>
-          {content.header ? (
-            <View pointerEvents="box-none" className="absolute inset-x-0 top-0 z-20">
-              <AndroidFloatingHeaderContext value>{content.header}</AndroidFloatingHeaderContext>
-            </View>
-          ) : null}
-        </View>
-      </AndroidThreadTabFrame>
+      <View className="relative flex-1 bg-thread-canvas">
+        <ScreenContent surface="canvas">
+          {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
+        </ScreenContent>
+        {content.header ? (
+          <View pointerEvents="box-none" className="absolute inset-x-0 top-0 z-20">
+            <AndroidFloatingHeaderContext value>{content.header}</AndroidFloatingHeaderContext>
+          </View>
+        ) : null}
+      </View>
     );
   }
   return (

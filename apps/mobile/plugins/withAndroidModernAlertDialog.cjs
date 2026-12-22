@@ -29,7 +29,7 @@ const colorsFor = (appearance) => {
     background: variables["--color-card"],
     text: variables["--color-foreground"],
     secondaryText: variables["--color-foreground-secondary"],
-    buttonText: variables["--color-primary-text"],
+    buttonText: variables["--color-prominent-action"],
   };
 };
 

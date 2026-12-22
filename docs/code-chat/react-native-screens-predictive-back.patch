@@ -1,0 +1,720 @@
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/ScreenTransition.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/ScreenTransition.kt
+index 1eaf26d..c6b7940 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/ScreenTransition.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/ScreenTransition.kt
+@@ -63,7 +63,7 @@ internal class ScreenTransition(
+     private fun animate(
+         view: View,
+         sceneRoot: ViewGroup,
+-    ): Animator = createTimelineAnimator(view, timeline, LayoutMetrics.of(view, sceneRoot.containerOrSelf()), rootTransition)
++    ): Animator = createTimelineAnimator(view, timeline, sceneRoot.containerOrSelf(), rootTransition)
+ 
+     /**
+      * The metrics come from the real container also when the scene root is its underlay.
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/SystemBack.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/SystemBack.kt
+new file mode 100644
+index 0000000..ea174e4
+--- /dev/null
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/SystemBack.kt
+@@ -0,0 +1,287 @@
++package com.swmansion.rnscreens.core.containers.stack.animation.engine
++
++import android.animation.Animator
++import android.animation.AnimatorListenerAdapter
++import android.animation.ValueAnimator
++import android.content.res.Configuration
++import android.graphics.Color
++import android.graphics.Outline
++import android.os.Build
++import android.os.SystemClock
++import android.view.RoundedCorner
++import android.view.View
++import android.view.ViewGroup
++import android.view.ViewOutlineProvider
++import android.view.animation.DecelerateInterpolator
++import android.view.animation.LinearInterpolator
++import android.view.animation.PathInterpolator
++import androidx.activity.BackEventCompat
++import com.swmansion.rnscreens.core.containers.stack.animation.model.Easing
++import com.swmansion.rnscreens.core.containers.stack.animation.model.EasingName
++import kotlin.math.abs
++import kotlin.math.exp
++import kotlin.math.max
++import kotlin.math.min
++import kotlin.math.sin
++import kotlin.math.sqrt
++
++// Values and math of AOSP's `DefaultCrossActivityBackAnimation` and `CrossActivityBackAnimation`
++// (Android 16, frameworks/base/libs/WindowManager/Shell), the back animation between activities.
++private const val MAX_SCALE = 0.9f
++private const val MARGIN_DP = 8f
++private const val ENTERING_START_OFFSET_DP = 96f
++private const val SCRIM_ALPHA_DARK = 0.8f
++private const val SCRIM_ALPHA_LIGHT = 0.2f
++private const val POST_COMMIT_DURATION_MS = 450L
++private const val SPRING_SCALE = 100f
++private const val MAX_FLING_VELOCITY = 1000f
++private const val DEFAULT_FLING_VELOCITY = 120f
++
++// `SpringForce.STIFFNESS_LOW` and `DAMPING_RATIO_LOW_BOUNCY`.
++private const val FLING_STIFFNESS = 200f
++private const val FLING_DAMPING_RATIO = 0.75f
++private const val VELOCITY_WINDOW_MS = 80L
++
++private val GESTURE_INTERPOLATOR = PathInterpolator(0.1f, 0.1f, 0f, 1f)
++private val VERTICAL_INTERPOLATOR = DecelerateInterpolator()
++
++/**
++ * Plays the system's activity back animation on two screens of one window. The seek controller
++ * only knows a fraction, so the touch itself comes from [onProgressed], and what follows the
++ * release runs here rather than on the controller's spring. Main thread only; Android runs one
++ * back swipe at a time.
++ */
++internal object SystemBack {
++    private var edge = BackEventCompat.EDGE_LEFT
++    private var startY: Float? = null
++    private var touchY = 0f
++    private var progress = 0f
++    private val samples = ArrayDeque<Pair<Long, Float>>()
++    private var isReleased = false
++    private var pair: ScreenPair? = null
++
++    /** A back stack change begins; it cuts short the end of the previous one. */
++    internal fun onStarted() {
++        pair?.finish()
++        pair = null
++        startY = null
++        progress = 0f
++        samples.clear()
++        isReleased = false
++    }
++
++    internal fun onProgressed(event: BackEventCompat) {
++        edge = event.swipeEdge
++        if (startY == null) startY = event.touchY
++        touchY = event.touchY
++        progress = event.progress
++        val now = SystemClock.uptimeMillis()
++        samples.addLast(now to GESTURE_INTERPOLATOR.getInterpolation(progress))
++        while (samples.size > 2 && now - samples.first().first > VELOCITY_WINDOW_MS) samples.removeFirst()
++    }
++
++    internal fun onCommitted() {
++        if (isReleased) return
++        isReleased = true
++        pair?.settleWhenComplete()
++    }
++
++    internal fun attach(
++        view: View,
++        container: ViewGroup,
++        isClosing: Boolean,
++    ): ScreenPair {
++        val current = pair ?: ScreenPair(container).also { pair = it }
++        current.add(view, isClosing)
++        if (isReleased) current.settleWhenComplete()
++        return current
++    }
++
++    private fun flingVelocity(): Float {
++        val first = samples.firstOrNull()
++        val last = samples.lastOrNull()
++        val seconds = if (first == null || last == null) 0f else (last.first - first.first) / 1000f
++        val velocity = if (seconds > 0f) (last!!.second - first!!.second) / seconds else 0f
++        val isSwipe = edge == BackEventCompat.EDGE_LEFT || edge == BackEventCompat.EDGE_RIGHT
++        val factor = if (isSwipe) 2f else 1f
++        val fling = velocity * SPRING_SCALE * (1f - MAX_SCALE) * factor
++        val isShort = GESTURE_INTERPOLATOR.getInterpolation(progress) < 0.1f
++        return (if (isShort) max(fling, DEFAULT_FLING_VELOCITY) else fling).coerceIn(0f, MAX_FLING_VELOCITY)
++    }
++
++    /** The screen going away and the one below it. */
++    internal class ScreenPair(
++        private val container: ViewGroup,
++    ) {
++        private val density = container.resources.displayMetrics.density
++        private val width get() = container.width.toFloat()
++        private val height get() = container.height.toFloat()
++        private val enteringOffset = ENTERING_START_OFFSET_DP * density
++        private val maxScrimAlpha: Float
++        private val scrim = View(container.context).apply { setBackgroundColor(Color.BLACK) }
++        private val rounded = roundedOutline(displayCornerRadius())
++
++        private var closing: View? = null
++        private var entering: View? = null
++        private var settle: ValueAnimator? = null
++
++        private var scale = 1f
++        private var closingX = 0f
++        private var offsetY = 0f
++
++        init {
++            val night = container.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
++            maxScrimAlpha = if (night == Configuration.UI_MODE_NIGHT_YES) SCRIM_ALPHA_DARK else SCRIM_ALPHA_LIGHT
++        }
++
++        internal fun add(
++            view: View,
++            isClosing: Boolean,
++        ) {
++            view.outlineProvider = rounded
++            view.clipToOutline = true
++            if (isClosing) {
++                closing = view
++                addScrimBelow(view)
++            } else {
++                entering = view
++            }
++        }
++
++        // The closing screen is already in the container's overlay, whose API only adds on top.
++        private fun addScrimBelow(view: View) {
++            val overlay = view.parent as? ViewGroup ?: return
++            if (overlay === container) return
++            scrim.alpha = maxScrimAlpha
++            scrim.layout(0, 0, container.width, container.height)
++            overlay.addView(scrim, overlay.indexOfChild(view))
++        }
++
++        internal fun drag(rawProgress: Float) {
++            if (settle != null || isReleased) return
++            place(rawProgress)
++        }
++
++        private fun place(rawProgress: Float) {
++            val gesture = GESTURE_INTERPOLATOR.getInterpolation(rawProgress)
++            scale = 1f - (1f - MAX_SCALE) * gesture
++            // Toward the trailing edge for a left swipe, leaving the margin; centered for a right one.
++            val maxShift = width * (1f - MAX_SCALE) / 2f - MARGIN_DP * density
++            closingX = if (edge == BackEventCompat.EDGE_RIGHT) 0f else maxShift * gesture
++            offsetY = verticalOffset()
++            closing?.place(scale, closingX, offsetY)
++            entering?.place(scale, -enteringOffset, offsetY)
++        }
++
++        private fun verticalOffset(): Float {
++            val delta = touchY - (startY ?: touchY)
++            val half = height / 2f
++            if (half <= 0f) return 0f
++            val ratio = VERTICAL_INTERPOLATOR.getInterpolation(min(half, abs(delta)) / half)
++            val room = max(0f, height * (1f - scale) / 2f - MARGIN_DP * density)
++            return if (delta < 0f) -room * ratio else room * ratio
++        }
++
++        internal fun settleWhenComplete() {
++            if (settle != null || closing == null || entering == null) return
++            place(progress)
++            val fromScale = scale
++            val fromX = closingX
++            val fromY = offsetY
++            val toX = width * (1f - fromScale) / 2f + fromX + enteringOffset
++            val velocity = flingVelocity()
++            val emphasized = Interpolators.of(Easing.Named(EasingName.EMPHASIZED), container.context)
++            settle =
++                ValueAnimator.ofFloat(0f, 1f).apply {
++                    duration = POST_COMMIT_DURATION_MS
++                    interpolator = LinearInterpolator()
++                    addUpdateListener { animator ->
++                        val linear = animator.animatedFraction
++                        val eased = emphasized.getInterpolation(linear)
++                        val size = (fromScale + (1f - fromScale) * eased) * flingScale(velocity, animator.currentPlayTime)
++                        val y = fromY * (1f - eased)
++                        closing?.place(size, fromX + (toX - fromX) * eased, y)
++                        closing?.alpha = max(1f - linear * 5f, 0f)
++                        entering?.place(size, -enteringOffset * (1f - eased), y)
++                        scrim.alpha = maxScrimAlpha * (1f - linear)
++                    }
++                    addListener(
++                        object : AnimatorListenerAdapter() {
++                            override fun onAnimationEnd(animation: Animator) = finish()
++                        },
++                    )
++                    start()
++                }
++        }
++
++        /** The transition is done with [view]. A settling entering screen still finishes its motion. */
++        internal fun release(view: View) {
++            if (view === closing) {
++                closing = null
++                view.rest()
++            } else if (view === entering && settle == null) {
++                entering = null
++                view.rest()
++            }
++            if (closing == null && entering == null) removeScrim()
++        }
++
++        internal fun finish() {
++            settle?.removeAllListeners()
++            settle?.cancel()
++            settle = null
++            entering?.rest()
++            entering = null
++            // The closing screen keeps its place, invisible, until the transition removes it.
++            removeScrim()
++        }
++
++        private fun removeScrim() {
++            (scrim.parent as? ViewGroup)?.removeView(scrim)
++        }
++
++        private fun displayCornerRadius(): Float {
++            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 0f
++            val corner = container.rootWindowInsets?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)
++            return corner?.radius?.toFloat() ?: 0f
++        }
++    }
++}
++
++/** A flung screen dips below its size and springs back, never above it. */
++private fun flingScale(
++    velocity: Float,
++    timeMs: Long,
++): Float {
++    val seconds = timeMs / 1000f
++    val frequency = sqrt(FLING_STIFFNESS)
++    val damped = frequency * sqrt(1f - FLING_DAMPING_RATIO * FLING_DAMPING_RATIO)
++    val dip = velocity / damped * exp(-FLING_DAMPING_RATIO * frequency * seconds) * sin(damped * seconds)
++    return min(1f, (SPRING_SCALE - dip) / SPRING_SCALE)
++}
++
++private fun roundedOutline(radius: Float) =
++    object : ViewOutlineProvider() {
++        override fun getOutline(
++            view: View,
++            outline: Outline,
++        ) = outline.setRoundRect(0, 0, view.width, view.height, radius)
++    }
++
++private fun View.place(
++    scale: Float,
++    x: Float,
++    y: Float,
++) {
++    scaleX = scale
++    scaleY = scale
++    translationX = x
++    translationY = y
++}
++
++private fun View.rest() {
++    place(1f, 0f, 0f)
++    alpha = 1f
++    clipToOutline = false
++    outlineProvider = ViewOutlineProvider.BACKGROUND
++}
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/TimelineAnimator.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/TimelineAnimator.kt
+index 8f85b95..8e50c2b 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/TimelineAnimator.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/TimelineAnimator.kt
+@@ -4,6 +4,7 @@ import android.animation.Animator
+ import android.animation.AnimatorListenerAdapter
+ import android.animation.ValueAnimator
+ import android.view.View
++import android.view.ViewGroup
+ import android.view.animation.LinearInterpolator
+ import androidx.transition.Transition
+ import com.swmansion.rnscreens.core.containers.stack.animation.engine.binding.TrackBinding
+@@ -19,10 +20,11 @@ import com.swmansion.rnscreens.core.containers.stack.animation.timeline.ScreenTi
+ internal fun createTimelineAnimator(
+     view: View,
+     timeline: ScreenTimeline,
+-    metrics: LayoutMetrics,
++    container: ViewGroup,
+     rootTransition: Transition,
+ ): Animator {
+-    val bindings = Array(timeline.tracks.size) { bindTrack(timeline.tracks[it], view, metrics) }
++    val metrics = LayoutMetrics.of(view, container)
++    val bindings = Array(timeline.tracks.size) { bindTrack(timeline.tracks[it], view, container, metrics) }
+     val listener = TimelineAnimatorListener(bindings)
+ 
+     return ValueAnimator.ofFloat(0f, 1f).apply {
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/binding/SystemBackBinding.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/binding/SystemBackBinding.kt
+new file mode 100644
+index 0000000..1de2630
+--- /dev/null
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/binding/SystemBackBinding.kt
+@@ -0,0 +1,41 @@
++package com.swmansion.rnscreens.core.containers.stack.animation.engine.binding
++
++import android.view.View
++import android.view.ViewGroup
++import com.swmansion.rnscreens.core.containers.stack.animation.engine.SystemBack
++import com.swmansion.rnscreens.core.containers.stack.animation.timeline.Timing
++
++/** Hands a back swipe to [SystemBack] and plays [played] for every other pop. */
++internal class SystemBackBinding(
++    private val view: View,
++    private val container: ViewGroup,
++    private val isClosing: Boolean,
++    private val timing: Timing,
++    private val played: List<TrackBinding>,
++) : TrackBinding {
++    private var pair: SystemBack.ScreenPair? = null
++
++    // A canceled swipe replays its transition to the end; that must not displace the screens again.
++    private var isDone = false
++
++    override fun apply(
++        timeMs: Float,
++        eased: Boolean,
++    ) {
++        if (eased) return played.forEach { it.apply(timeMs, true) }
++        if (isDone) return
++        val current = pair ?: SystemBack.attach(view, container, isClosing).also { pair = it }
++        current.drag(timing.progressAt(timeMs))
++    }
++
++    override fun restore() {
++        val current = pair ?: return played.forEach { it.restore() }
++        pair = null
++        isDone = true
++        current.release(view)
++    }
++
++    override fun onStart() = played.forEach { it.onStart() }
++
++    override fun onPause() = played.forEach { it.onPause() }
++}
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/binding/TrackBindings.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/binding/TrackBindings.kt
+index dc5a7a3..653007d 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/binding/TrackBindings.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/engine/binding/TrackBindings.kt
+@@ -12,6 +12,7 @@ import com.swmansion.rnscreens.core.containers.stack.animation.timeline.ViewProp
+ internal fun bindTrack(
+     track: Track,
+     view: View,
++    container: ViewGroup,
+     metrics: LayoutMetrics,
+ ): TrackBinding {
+     val interpolator = Interpolators.of(track.timing.easing, view.context)
+@@ -42,6 +43,14 @@ internal fun bindTrack(
+                 timing = track.timing,
+                 interpolator = interpolator,
+             )
++        is Track.SystemBack ->
++            SystemBackBinding(
++                view = view,
++                container = container,
++                isClosing = track.isClosing,
++                timing = track.timing,
++                played = track.played.map { bindTrack(it, view, container, metrics) },
++            )
+         is Track.Dim ->
+             ScrimBinding(
+                 host = checkNotNull(view as? ViewGroup) { "[RNScreens] A dimmed screen root must be a ViewGroup" },
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/model/PresetName.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/model/PresetName.kt
+index c5eb542..c23f5fd 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/model/PresetName.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/model/PresetName.kt
+@@ -14,6 +14,7 @@ internal enum class PresetName(
+     FADE_FROM_TOP("fadeFromTop"),
+     IOS_FROM_RIGHT("iosFromRight"),
+     IOS_FROM_LEFT("iosFromLeft"),
++    SYSTEM_BACK("systemBack"),
+     ;
+ 
+     /**
+@@ -22,7 +23,7 @@ internal enum class PresetName(
+     internal val options: Set<PresetOption>
+         get() =
+             when (this) {
+-                DEFAULT, NONE -> emptySet()
++                DEFAULT, NONE, SYSTEM_BACK -> emptySet()
+ 
+                 FADE, IOS_FROM_RIGHT, IOS_FROM_LEFT, SLIDE_FROM_RIGHT, SLIDE_FROM_LEFT, SLIDE_FROM_BOTTOM, SLIDE_FROM_TOP ->
+                     TIMING_OPTIONS
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/presets/Presets.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/presets/Presets.kt
+index 528b819..bb00c4f 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/presets/Presets.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/presets/Presets.kt
+@@ -44,4 +44,5 @@ private fun baseDefinition(
+         PresetName.FADE_FROM_TOP -> fadeFromPreset(Edge.TOP, options.distance)
+         PresetName.IOS_FROM_RIGHT -> iosFromPreset(Edge.RIGHT)
+         PresetName.IOS_FROM_LEFT -> iosFromPreset(Edge.LEFT)
++        PresetName.SYSTEM_BACK -> systemBackPreset()
+     }
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/presets/SystemBackPreset.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/presets/SystemBackPreset.kt
+new file mode 100644
+index 0000000..4a5f2e1
+--- /dev/null
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/presets/SystemBackPreset.kt
+@@ -0,0 +1,23 @@
++package com.swmansion.rnscreens.core.containers.stack.animation.presets
++
++import com.swmansion.rnscreens.core.containers.stack.animation.model.Easing
++import com.swmansion.rnscreens.core.containers.stack.animation.model.EasingName
++import com.swmansion.rnscreens.core.containers.stack.animation.timeline.Timing
++import com.swmansion.rnscreens.core.containers.stack.animation.timeline.Track
++
++/**
++ * The `default` transitions, except that a back swipe plays what Android plays between
++ * activities, such as the pages of its Settings app.
++ */
++internal fun systemBackPreset(): PresetDefinition {
++    val platform = defaultPreset()
++    val timing = Timing(0L, platform.pop.durationMs, Easing.Named(EasingName.LINEAR))
++    return PresetDefinition(
++        push = platform.push,
++        pop =
++            popTimeline(
++                enter = listOf(Track.SystemBack(platform.pop.enter.tracks, isClosing = false, timing)),
++                exit = listOf(Track.SystemBack(platform.pop.exit.tracks, isClosing = true, timing)),
++            ),
++    )
++}
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/timeline/Track.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/timeline/Track.kt
+index 10111f9..eaf9066 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/timeline/Track.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/animation/timeline/Track.kt
+@@ -29,6 +29,15 @@ internal sealed interface Track {
+         override fun withTiming(timing: Timing): Track = copy(timing = timing)
+     }
+ 
++    /** One screen of a pop that follows a back swipe like Android's own; [played] otherwise. */
++    data class SystemBack(
++        val played: List<Track>,
++        val isClosing: Boolean,
++        override val timing: Timing,
++    ) : Track {
++        override fun withTiming(timing: Timing): Track = copy(timing = timing)
++    }
++
+     /**
+      * A scrim of [color] over the screen, its alpha interpolated from [from] to [to].
+      */
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/host/StackContainer.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/host/StackContainer.kt
+index 2067c8d..9095bb4 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/host/StackContainer.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/host/StackContainer.kt
+@@ -7,6 +7,7 @@ import android.util.Log
+ import android.view.View
+ import android.view.ViewGroup
+ import android.widget.FrameLayout
++import androidx.activity.BackEventCompat
+ import androidx.fragment.app.Fragment
+ import androidx.fragment.app.FragmentManager
+ import androidx.transition.Transition
+@@ -20,6 +21,7 @@ import com.swmansion.rnscreens.core.containers.common.ParentContainerItemRegistr
+ import com.swmansion.rnscreens.core.containers.stack.animation.ScreenTransitionProviding
+ import com.swmansion.rnscreens.core.containers.stack.animation.StackTransitionContext
+ import com.swmansion.rnscreens.core.containers.stack.animation.StackTransitionKind
++import com.swmansion.rnscreens.core.containers.stack.animation.engine.SystemBack
+ import com.swmansion.rnscreens.core.containers.stack.animation.engine.TransitionSlot
+ import com.swmansion.rnscreens.core.containers.stack.animation.engine.UnderlayProviding
+ import com.swmansion.rnscreens.core.containers.stack.animation.resolveStackTransition
+@@ -106,6 +108,8 @@ internal class StackContainer(
+ 
+         parentContainerRegistry.attach(this)
+         setupFragmentManager()
++        restoreModelInNewFragmentManager()
++        claimPrimaryNavigation()
+ 
+         // StackContainer only provides container-level color scheme configuration for its screens
+         // but doesn't use any color scheme-dependent views, so we don't need the callback.
+@@ -150,6 +154,43 @@ internal class StackContainer(
+             }
+     }
+ 
++    private var modelFragmentManager: WeakReference<FragmentManager>? = null
++
++    /**
++     * A legacy stack removes the fragment of a screen it fully covers, which destroys the child
++     * FragmentManager this container used. Coming back, the same screens need new fragments.
++     */
++    private fun restoreModelInNewFragmentManager() {
++        val current = requireFragmentManager()
++        val isRestoring = stackModel.isNotEmpty() && modelFragmentManager?.get() !== current
++        modelFragmentManager = WeakReference(current)
++        if (!isRestoring) return
++
++        val popped = pendingPopOperations.map { it.item }
++        val items = (stackModel.map { it.item } + pendingPushOperations.map { it.item }).filterNot { it in popped }
++        stackModel.clear()
++        pendingPopOperations.clear()
++        pendingPushOperations.clear()
++        items.forEach { pendingPushOperations.add(PushOperation(it)) }
++        // Their fragments are already gone, so nothing else reports these dismissals.
++        popped.forEach { it.onDismiss() }
++    }
++
++    /**
++     * FragmentManager handles Back, and previews it, only below primary navigation fragments. The
++     * legacy containers never set one.
++     */
++    private fun claimPrimaryNavigation() {
++        val host = runCatching { FragmentManager.findFragment<Fragment>(this) }.getOrNull() ?: return
++        if (host is StackScreenFragment || !host.isAdded) return
++        val parentManager = host.parentFragmentManager
++        if (parentManager.primaryNavigationFragment === host) return
++        parentManager
++            .beginTransaction()
++            .setPrimaryNavigationFragment(host)
++            .commitAllowingStateLoss()
++    }
++
+     // region Update batch
+ 
+     override var isUpdatePending: Boolean = false
+@@ -402,6 +443,7 @@ internal class StackContainer(
+         if (fragment !is StackScreenFragment || !stackModel.contains(fragment)) {
+             return
+         }
++        SystemBack.onStarted()
+ 
+         // A pop FragmentManager starts itself (header back, system back, predictive back) has no
+         // context yet. The model changes only in `onBackStackChangeCommitted`, so its top is still
+@@ -418,6 +460,8 @@ internal class StackContainer(
+         }
+     }
+ 
++    override fun onBackStackChangeProgressed(backEventCompat: BackEventCompat) = SystemBack.onProgressed(backEventCompat)
++
+     // This is called before the special effects (animations) are dispatched, however mid transaction!
+     // Therefore make sure to not execute any action that might cause synchronous transaction synchronously
+     // from this callback.
+@@ -429,6 +473,7 @@ internal class StackContainer(
+             Log.w(TAG, "[RNScreens] Unexpected type of fragment: ${fragment.javaClass.simpleName}")
+             return
+         }
++        if (stackModel.contains(fragment)) SystemBack.onCommitted()
+ 
+         // This callback is called for every fragment involved in the back stack change, even
+         // if its not added or removed, but e.g. set as a primary navigation fragment, hence
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/screen/StackScreenFragment.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/screen/StackScreenFragment.kt
+index a5bf644..8a9981c 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/screen/StackScreenFragment.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/screen/StackScreenFragment.kt
+@@ -154,7 +154,11 @@ internal class StackScreenFragment(
+     private fun setupPreventNativeDismissCallback() {
+         preventNativeDismissBackPressedCallback =
+             PreventNativeDismissCallback(this, item, canBeEnabled = false)
++        // FragmentManager registers its own callback again whenever its host restarts, such as after
++        // the app returns from the background. Following this fragment's lifecycle, which restarts
++        // after its FragmentManager, keeps this one ahead of it.
+         requireActivity().onBackPressedDispatcher.addCallback(
++            this,
+             requireNativeDismissBackPressedCallback,
+         )
+     }
+diff --git a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
+index c97f2de..2f1c19f 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
+@@ -94,17 +94,25 @@ internal class StackHost(
+ 
+     internal fun stackScreenChangedActivityMode(stackScreen: StackScreen) {
+         when (stackScreen.activityMode) {
+-            StackScreen.ActivityMode.DETACHED -> containerUpdateCoordinator.addPopOperation(stackScreen)
++            StackScreen.ActivityMode.DETACHED -> addDetachPopOperation(stackScreen)
+             StackScreen.ActivityMode.ATTACHED -> containerUpdateCoordinator.addPushOperation(stackScreen)
+         }
+     }
+ 
++    // JS can pop a screen in the moment between a committed back gesture and hearing about it.
++    private fun addDetachPopOperation(stackScreen: StackScreen) {
++        if (!stackScreen.isNativelyDismissed) containerUpdateCoordinator.addPopOperation(stackScreen)
++    }
++
+     override fun onItemDismissCommitted(item: StackContainerItem) {
+         check(item is StackScreen) {
+             "[RNScreens] Unexpected stack item type: ${item.javaClass.simpleName}"
+         }
+         if (item.activityMode == StackScreen.ActivityMode.ATTACHED) {
+             item.isNativelyDismissed = true
++            // Sent again once the screen has left, so JS can update its history now and keep the
++            // screen's content mounted until then.
++            item.eventEmitter.emitOnDismiss(true)
+         }
+     }
+ 
+diff --git a/lib/typescript/components/stack/screen/animation/types.d.ts b/lib/typescript/components/stack/screen/animation/types.d.ts
+index 3fb45fc..fc7324f 100644
+--- a/lib/typescript/components/stack/screen/animation/types.d.ts
++++ b/lib/typescript/components/stack/screen/animation/types.d.ts
+@@ -55,6 +55,8 @@ export type StackScreenAnimationLength = number | `${number}%`;
+  *   previous one moves partly to the left and dims; a pop reverses it.
+  * - `'iosFromLeft'` — the new screen slides in from the left while the
+  *   previous one moves partly to the right and dims; a pop reverses it.
++ * - `'systemBack'` — the `default` push; a back
++ *   gesture plays the system's animation between activities.
+  *
+  * The edges in the names are physical: they are not mirrored in right-to-left
+  * layouts.
+@@ -94,7 +96,7 @@ export type StackScreenAnimationTimedPresetName = 'slideFromRight' | 'slideFromL
+  * Names of the {@link StackScreenAnimationPresetName | presets} that accept no
+  * options.
+  */
+-export type StackScreenAnimationUntimedPresetName = 'default' | 'none';
++export type StackScreenAnimationUntimedPresetName = 'default' | 'none' | 'systemBack';
+ /**
+  * A `fadeFromBottom` or `fadeFromTop` preset with options.
+  */
+diff --git a/lib/typescript/fabric/stack/StackScreenNativeComponent.d.ts b/lib/typescript/fabric/stack/StackScreenNativeComponent.d.ts
+index f71ea25..eef7ba1 100644
+--- a/lib/typescript/fabric/stack/StackScreenNativeComponent.d.ts
++++ b/lib/typescript/fabric/stack/StackScreenNativeComponent.d.ts
+@@ -10,7 +10,7 @@ type StackScreenAnimationBezier = [number, number, number, number];
+ type StackScreenAnimationEasingName = 'linear' | 'easeIn' | 'easeOut' | 'easeInOut' | 'standard' | 'standardAccelerate' | 'standardDecelerate' | 'emphasized' | 'emphasizedAccelerate' | 'emphasizedDecelerate';
+ type StackScreenAnimationEasing = StackScreenAnimationEasingName | StackScreenAnimationBezier;
+ type StackScreenAnimationLength = number | `${number}%`;
+-type StackScreenAnimationPresetName = 'default' | 'none' | 'fade' | 'slideFromRight' | 'slideFromLeft' | 'slideFromBottom' | 'slideFromTop' | 'fadeFromBottom' | 'fadeFromTop' | 'iosFromRight' | 'iosFromLeft';
++type StackScreenAnimationPresetName = 'default' | 'none' | 'fade' | 'slideFromRight' | 'slideFromLeft' | 'slideFromBottom' | 'slideFromTop' | 'fadeFromBottom' | 'fadeFromTop' | 'iosFromRight' | 'iosFromLeft' | 'systemBack';
+ interface StackScreenAnimationTimingOptions {
+     duration?: number | undefined;
+     easing?: StackScreenAnimationEasing | undefined;
+@@ -24,7 +24,7 @@ type StackScreenAnimationPresetRef = ({
+     name: 'slideFromRight' | 'slideFromLeft' | 'slideFromBottom' | 'slideFromTop' | 'fade' | 'iosFromRight' | 'iosFromLeft';
+ } & StackScreenAnimationTimingOptions) | {
+     type: 'preset';
+-    name: 'default' | 'none';
++    name: 'default' | 'none' | 'systemBack';
+ };
+ type StackScreenAnimation = StackScreenAnimationPresetName | StackScreenAnimationPresetRef;
+ export interface NativeProps extends ViewProps {
+diff --git a/src/components/stack/screen/animation/types.ts b/src/components/stack/screen/animation/types.ts
+index 1cf3db4..e937efb 100644
+--- a/src/components/stack/screen/animation/types.ts
++++ b/src/components/stack/screen/animation/types.ts
+@@ -71,6 +71,8 @@ export type StackScreenAnimationLength = number | `${number}%`;
+  *   previous one moves partly to the left and dims; a pop reverses it.
+  * - `'iosFromLeft'` — the new screen slides in from the left while the
+  *   previous one moves partly to the right and dims; a pop reverses it.
++ * - `'systemBack'` — the `default` push; a back
++ *   gesture plays the system's animation between activities.
+  *
+  * The edges in the names are physical: they are not mirrored in right-to-left
+  * layouts.
+@@ -126,7 +128,7 @@ export type StackScreenAnimationTimedPresetName =
+  * Names of the {@link StackScreenAnimationPresetName | presets} that accept no
+  * options.
+  */
+-export type StackScreenAnimationUntimedPresetName = 'default' | 'none';
++export type StackScreenAnimationUntimedPresetName = 'default' | 'none' | 'systemBack';
+ 
+ /**
+  * A `fadeFromBottom` or `fadeFromTop` preset with options.
+diff --git a/src/fabric/stack/StackScreenNativeComponent.ts b/src/fabric/stack/StackScreenNativeComponent.ts
+index f4d3244..086b71e 100644
+--- a/src/fabric/stack/StackScreenNativeComponent.ts
++++ b/src/fabric/stack/StackScreenNativeComponent.ts
+@@ -50,7 +50,8 @@ type StackScreenAnimationPresetName =
+   | 'fadeFromBottom'
+   | 'fadeFromTop'
+   | 'iosFromRight'
+-  | 'iosFromLeft';
++  | 'iosFromLeft'
++  | 'systemBack';
+ 
+ interface StackScreenAnimationTimingOptions {
+   duration?: number | undefined;
+@@ -74,7 +75,7 @@ type StackScreenAnimationPresetRef =
+         | 'iosFromRight'
+         | 'iosFromLeft';
+     } & StackScreenAnimationTimingOptions)
+-  | { type: 'preset'; name: 'default' | 'none' };
++  | { type: 'preset'; name: 'default' | 'none' | 'systemBack' };
+ 
+ type StackScreenAnimation =
+   | StackScreenAnimationPresetName

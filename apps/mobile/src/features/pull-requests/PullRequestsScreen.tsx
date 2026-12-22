@@ -96,6 +96,7 @@ export function PullRequestsScreen(
   props: {
     readonly sidebar?: boolean;
     readonly selectedPullRequestKey?: string | null;
+    readonly headerOnly?: boolean;
     /**
      * Places the list under a header that opens the full filter menu (the Android toolbar). The
      * filters live here, so the header gets them in the same render as the list.
@@ -173,7 +174,7 @@ export function PullRequestsScreen(
         })),
     [environments, environmentId, configs, controls, query],
   );
-  const result = usePullRequestList(targets);
+  const result = usePullRequestList(props.headerOnly ? [] : targets);
   const connectedTargets = targets.filter((target) =>
     environments.some(
       (environment) =>
@@ -296,7 +297,7 @@ export function PullRequestsScreen(
       sidebar={sidebar}
     />
   );
-  const list = (
+  const list = props.headerOnly ? null : (
     <View className={sidebar ? "flex-1 bg-drawer" : "flex-1 bg-screen"}>
       <LegendList
         ref={listRef}

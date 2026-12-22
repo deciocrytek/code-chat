@@ -6,11 +6,16 @@ import {
 } from "@t3tools/client-runtime/thread-row-layout";
 import { DEFAULT_THREAD_SWIPES } from "@t3tools/client-runtime/state/thread-list";
 import { AsyncResult } from "effect/reactivity";
+import { Platform } from "react-native";
 import { useMemo } from "react";
 
 import { mobilePreferencesAtom } from "../../state/preferences";
 
 const EMPTY_LAYOUT = {};
+export const inboxLayout = withoutSidebarRowItem(
+  resolveSidebarRowLayout({}, MOBILE_DEFAULT_STORED_LAYOUT),
+  "terminals",
+);
 
 /** The thread list card layout saved on this device, resolved against mobile's defaults. */
 export function useThreadRowLayout() {
@@ -22,10 +27,12 @@ export function useThreadRowLayout() {
   // The thread list does not track terminals, so the item never takes a line here.
   return useMemo(
     () =>
-      withoutSidebarRowItem(
-        resolveSidebarRowLayout(stored, MOBILE_DEFAULT_STORED_LAYOUT),
-        "terminals",
-      ),
+      Platform.OS === "android" && Object.keys(stored).length === 0
+        ? inboxLayout
+        : withoutSidebarRowItem(
+            resolveSidebarRowLayout(stored, MOBILE_DEFAULT_STORED_LAYOUT),
+            "terminals",
+          ),
     [stored],
   );
 }

@@ -23,6 +23,7 @@ import { useToolbarLayout } from "./useToolbarLayout";
 const SEARCH_ICON = require("../../../assets/icons/search.xml");
 const FILTER_ICON = require("../../../assets/icons/filter.xml");
 const FILTER_FILLED_ICON = require("../../../assets/icons/filter-filled.xml");
+const COMPOSE_ICON = require("../../../assets/icons/compose.xml");
 // Material TopAppBar: 48dp icon buttons, the last one 4dp from the end.
 const ACTION_SIZE = 48;
 const ACTION_END_INSET = 4;
@@ -43,6 +44,11 @@ export interface WorkspaceAppBarProps {
     readonly customized: boolean;
     readonly actions: MenuAction[];
     readonly onSelect: (id: string) => void;
+  };
+  /** Home's compose action, last in the bar. */
+  readonly compose?: {
+    readonly accessibilityLabel: string;
+    readonly onPress: () => void;
   };
 }
 
@@ -75,9 +81,9 @@ function createWorkspaceAppBarStore() {
   };
 }
 
-const WorkspaceAppBarStoreContext = createContext<ReturnType<
-  typeof createWorkspaceAppBarStore
-> | null>(null);
+const WorkspaceAppBarStoreContext = createContext<
+  ReturnType<typeof createWorkspaceAppBarStore> | "perPane" | null
+>(null);
 
 /**
  * Hosts one app bar above a set of workspace tab panes, so a tab switch swaps the bar's contents
@@ -87,19 +93,26 @@ export function WorkspaceAppBarScope(props: {
   readonly children: ReactNode;
   /** Off, panes draw their own bars; the children keep their place so toggling keeps their state. */
   readonly enabled?: boolean;
+  /**
+   * Every pane keeps a bar of its own, so showing a pane natively shows its header in the same
+   * frame. A shared bar only changes once JavaScript has rendered the switch.
+   */
+  readonly perPane?: boolean;
 }) {
   const [store] = useState(createWorkspaceAppBarStore);
   const enabled = props.enabled ?? true;
   return (
-    <WorkspaceAppBarStoreContext value={enabled ? store : null}>
-      {enabled ? <WorkspaceAppBarHost /> : null}
+    <WorkspaceAppBarStoreContext value={!enabled ? null : props.perPane ? "perPane" : store}>
+      {enabled && !props.perPane ? <WorkspaceAppBarHost store={store} /> : null}
       {props.children}
     </WorkspaceAppBarStoreContext>
   );
 }
 
-function WorkspaceAppBarHost() {
-  const store = use(WorkspaceAppBarStoreContext)!;
+function WorkspaceAppBarHost(props: {
+  readonly store: ReturnType<typeof createWorkspaceAppBarStore>;
+}) {
+  const { store } = props;
   const content = useSyncExternalStore(store.subscribe, store.get, store.get);
   return <WorkspaceAppBarView {...(content ?? { title: "" })} />;
 }
@@ -108,9 +121,10 @@ export function useHasWorkspaceAppBar() {
   return use(WorkspaceAppBarStoreContext) !== null;
 }
 
-/** Shows a tab's header in the enclosing scope's bar, or inline outside one. */
+/** Shows a tab's header in the enclosing scope's shared bar, or inline when there is none. */
 export function WorkspaceAppBar(props: WorkspaceAppBarProps) {
-  const store = use(WorkspaceAppBarStoreContext);
+  const scope = use(WorkspaceAppBarStoreContext);
+  const store = scope === "perPane" ? null : scope;
   const [owner] = useState(() => ({}));
   // A retained tab stays mounted while hidden and still re-renders, so only the shown tab writes.
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
@@ -133,7 +147,7 @@ export function WorkspaceAppBar(props: WorkspaceAppBarProps) {
  */
 function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
   const gt = useGT();
-  const { search, filter } = props;
+  const { search, filter, compose } = props;
   const searching = search?.active === true;
   const { colors } = useControlTheme();
   const tint = colors["--color-header-foreground"];
@@ -155,7 +169,7 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
             onPress={open}
           />
         ) : (
-          // The bar draws the icon; this takes the touch so the menu can anchor to the slot.
+          // Takes the touch so the menu can anchor to the slot.
           <Pressable
             accessibilityLabel={filter.accessibilityLabel}
             accessibilityRole="button"
@@ -167,6 +181,20 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
       }
     </AndroidAnchoredMenu>
   ) : null;
+  const searchSlot = search && { icon: SEARCH_ICON };
+  const filterSlot = filter && { icon: filter.customized ? FILTER_FILLED_ICON : FILTER_ICON };
+  const slots = compose
+    ? { first: searchSlot, second: filterSlot, last: { icon: COMPOSE_ICON } }
+    : { first: undefined, second: searchSlot, last: filterSlot };
+  // The bar draws the icons; these take the touches.
+  const slotStyle = (fromEnd: number) => ({
+    position: "absolute" as const,
+    right: ACTION_END_INSET + fromEnd * ACTION_SIZE,
+    top: (height - ACTION_SIZE) / 2,
+    width: ACTION_SIZE,
+    height: ACTION_SIZE,
+  });
+  const filterFromEnd = compose ? 1 : 0;
   return (
     <View className="bg-header" style={{ paddingTop, paddingBottom }}>
       {searching ? (
@@ -204,21 +232,24 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
                 </View>
               </RNHostView>
             }
-            // Both slots always exist: Expo UI applies a child insert or removal a frame before the
+            // Every slot always exists: Expo UI applies a child insert or removal a frame before the
             // other children's new props, so changing the slot count drew the wrong glyph mid-switch.
             nativeActions={
               <>
                 {/* Not a Compose button: a disabled one would stay in the accessibility tree unnamed. */}
-                <Box contentAlignment="center" modifiers={[size(ACTION_SIZE, ACTION_SIZE)]}>
-                  <Icon source={SEARCH_ICON} size={24} tint={search ? tint : "transparent"} />
-                </Box>
-                <Box contentAlignment="center" modifiers={[size(ACTION_SIZE, ACTION_SIZE)]}>
-                  <Icon
-                    source={filter?.customized ? FILTER_FILLED_ICON : FILTER_ICON}
-                    size={24}
-                    tint={filter ? tint : "transparent"}
-                  />
-                </Box>
+                {Object.entries(slots).map(([position, slot]) => (
+                  <Box
+                    key={position}
+                    contentAlignment="center"
+                    modifiers={[size(ACTION_SIZE, ACTION_SIZE)]}
+                  >
+                    <Icon
+                      source={slot?.icon ?? SEARCH_ICON}
+                      size={24}
+                      tint={slot ? tint : "transparent"}
+                    />
+                  </Box>
+                ))}
               </>
             }
           />
@@ -228,22 +259,18 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
               accessibilityRole="button"
               android_ripple={{ borderless: true, radius: 20 }}
               onPress={search.onOpen}
-              className="absolute"
-              style={{
-                right: ACTION_END_INSET + ACTION_SIZE,
-                top: (height - ACTION_SIZE) / 2,
-                width: ACTION_SIZE,
-                height: ACTION_SIZE,
-              }}
+              style={slotStyle(filterFromEnd + 1)}
             />
           ) : null}
-          {filter ? (
-            <View
-              className="absolute"
-              style={{ right: ACTION_END_INSET, top: (height - ACTION_SIZE) / 2 }}
-            >
-              {filterMenu}
-            </View>
+          {filter ? <View style={slotStyle(filterFromEnd)}>{filterMenu}</View> : null}
+          {compose ? (
+            <Pressable
+              accessibilityLabel={compose.accessibilityLabel}
+              accessibilityRole="button"
+              android_ripple={{ borderless: true, radius: 20 }}
+              onPress={compose.onPress}
+              style={slotStyle(0)}
+            />
           ) : null}
         </View>
       )}

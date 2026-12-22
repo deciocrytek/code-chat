@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { ActiveNewTaskContext } from "../../state/active-new-task";
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -87,7 +88,7 @@ import { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { readRefExists, type VcsRef } from "@t3tools/client-runtime/state/vcs";
 import {
   buildHomeProjectScopes,
-  sortHomeProjectScopes,
+  projectPickerScopes,
   type HomeProjectScope,
 } from "../home/homeThreadList";
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
@@ -259,8 +260,8 @@ export function NewTaskFlowProvider(
   const { savedConnectionsById } = useSavedRemoteConnections();
   const groupingSettings = useMobileProjectGroupingSettings();
 
-  const projectScopes = sortHomeProjectScopes({
-    scopes: buildHomeProjectScopes(
+  const projectScopes = projectPickerScopes(
+    buildHomeProjectScopes(
       {
         projects,
         environmentId: null,
@@ -269,9 +270,7 @@ export function NewTaskFlowProvider(
       messages,
     ),
     threads,
-    pendingTasks: [],
-    projectSortOrder: "updated_at",
-  });
+  );
 
   const flowKey = props.flowKey ?? INACTIVE_FLOW_KEY;
   const storedFlowState = useAtomValue(newTaskFlowStateAtom(flowKey));
@@ -872,7 +871,10 @@ export function NewTaskFlowProvider(
         defaultRuntimeMode,
         managedPolicy,
       ),
-      interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+      interactionMode:
+        Platform.OS === "android"
+          ? (draft.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE)
+          : DEFAULT_PROVIDER_INTERACTION_MODE,
       creation: {
         projectId: selectedProject.id,
         projectTitle: selectedProject.title,
@@ -1062,6 +1064,10 @@ export function NewTaskFlowProvider(
       <NewTaskFlowContext.Provider value={value}>{props.children}</NewTaskFlowContext.Provider>
     </ActiveNewTaskContext>
   );
+}
+
+export function useOptionalNewTaskFlow() {
+  return React.use(NewTaskFlowContext);
 }
 
 export function useNewTaskFlow() {

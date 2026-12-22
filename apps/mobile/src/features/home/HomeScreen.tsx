@@ -1,3 +1,4 @@
+import { INBOX_FILTERS_HEIGHT, useInboxFilters } from "../threads/InboxFilters";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -14,10 +15,9 @@ import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import type { ThreadSelectionState } from "@t3tools/client-runtime/state/thread-selection";
-import { type EnvironmentId, type SidebarProjectGroupingMode } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import {
   use,
@@ -113,11 +113,9 @@ import { useThreadListScrollAnchor } from "../threads/thread-list-scroll-anchor"
 import { useThreadListShelfPreferences } from "../threads/use-thread-list-shelf-preferences";
 import type { HomeListFilterMenuEnvironment } from "./home-list-filter-menu";
 import {
-  buildHomeProjectScopes,
   homeProjectIconFallbacksByKey,
   findHomeProjectScope,
-  type HomeProjectSortOrder,
-  sortHomeProjectScopes,
+  type HomeProjectScope,
 } from "./homeThreadList";
 import { createSwipeRowActivation } from "./swipe-row-activation";
 import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "./thread-swipe-actions";
@@ -132,6 +130,7 @@ import { ThreadListFilters } from "./ThreadListFilters";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
+import { HomeQuickComposer } from "./HomeQuickComposer";
 import {
   useThreadListSelection,
   type BulkThreadListHandlers,
@@ -157,8 +156,8 @@ interface HomeScreenProps {
   readonly searchQuery: string;
   readonly selectedEnvironmentId: EnvironmentId | null;
   readonly selectedProjectKey: string | null;
-  readonly projectSortOrder: HomeProjectSortOrder;
-  readonly projectGroupingMode: SidebarProjectGroupingMode;
+  readonly projectScopes: readonly HomeProjectScope[];
+  readonly projectChoices: readonly HomeProjectScope[];
   readonly onSearchQueryChange: (query: string) => void;
   readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
   readonly onProjectChange: (projectKey: string | null) => void;
@@ -215,8 +214,9 @@ function createListScrollAnchor() {
     record: (state: LegendListState | undefined) => {
       const row = state?.data[state.start] as { readonly key: string } | undefined;
       if (!state || !row) return;
-      // Row positions exclude the list header (the spacer below); the scroll offset includes it.
-      const top = state.positionAtIndex(state.start) + ANDROID_LIST_TOP_SPACER_HEIGHT;
+      // Row positions exclude the list header; the scroll offset includes it.
+      const top =
+        state.positionAtIndex(state.start) + INBOX_FILTERS_HEIGHT + ANDROID_LIST_TOP_SPACER_HEIGHT;
       anchor = { key: row.key, viewOffset: top - state.scroll };
     },
     resolve: (rows: ReadonlyArray<{ readonly key: string }>): ListScrollTarget | undefined => {
@@ -392,19 +392,7 @@ export function HomeScreen(props: HomeScreenProps) {
     onScrollBeginDrag: handleScrollBeginDrag,
   });
 
-  const { projects, selectedEnvironmentId, projectGroupingMode } = props;
-  const projectScopes = useMemo(
-    () =>
-      buildHomeProjectScopes(
-        {
-          projects,
-          environmentId: selectedEnvironmentId,
-          projectGroupingMode,
-        },
-        m,
-      ),
-    [projects, selectedEnvironmentId, projectGroupingMode, m],
-  );
+  const { projectScopes, projectChoices } = props;
   const projectIconFallbacksByKey = useMemo(
     () => homeProjectIconFallbacksByKey(projectScopes),
     [projectScopes],
@@ -419,10 +407,7 @@ export function HomeScreen(props: HomeScreenProps) {
 
   const projectScopeKey = props.selectedProjectKey;
   // An archived project's filter reads as all projects, matching the filter menu.
-  const scopedProjectGroup = findHomeProjectScope(
-    pickableProjectGroups(projectScopes),
-    projectScopeKey,
-  );
+  const scopedProjectGroup = findHomeProjectScope(projectChoices, projectScopeKey);
   const projectTitleByProjectKey = useMemo(
     () =>
       new Map(
@@ -464,6 +449,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const handleDeleteThread = props.onDeleteThread;
   const handleUnsettleThread = props.onUnsettleThread;
   const [noticeClearance, setNoticeClearance] = useState(0);
+  const [quickComposerHeight, setQuickComposerHeight] = useState(0);
   const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
   const settledResetKey = `${props.selectedEnvironmentId ?? "all"}:${projectScopeKey ?? "all"}:${props.searchQuery.trim()}`;
   const [lastSettledResetKey, setLastSettledResetKey] = useState(settledResetKey);
@@ -523,6 +509,12 @@ export function HomeScreen(props: HomeScreenProps) {
     useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
+  const inbox = useInboxFilters(
+    props.threads,
+    props.selectedEnvironmentId !== null ||
+      scopedProjectGroup !== null ||
+      props.searchQuery.trim().length > 0,
+  );
   const {
     layout: threadListLayout,
     items: threadListItems,
@@ -530,7 +522,7 @@ export function HomeScreen(props: HomeScreenProps) {
     olderSettledShelf,
     olderSettledFailed,
   } = useThreadList({
-    threads: props.threads,
+    threads: inbox.threads,
     pendingTasks: props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
     projectRefs: scopedProjectGroup === null ? null : scopedProjectGroup.projectRefs,
@@ -552,6 +544,7 @@ export function HomeScreen(props: HomeScreenProps) {
     workingShelfEnabled,
     workingShelfExpanded,
     projectFolders,
+    ...inbox.options,
     snoozedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
@@ -610,13 +603,22 @@ export function HomeScreen(props: HomeScreenProps) {
       (props.projects.some((project) => project.pinnedAt != null && project.archivedAt == null) ||
         scopedProjectGroup !== null ||
         (threadListLayout.projectFolders?.length ?? 0) > 0));
+  const showQuickComposer =
+    Platform.OS === "android" &&
+    !sidebarSurface &&
+    !floatingTabsEnabled &&
+    !selectionMode &&
+    !hasSearchQuery &&
+    props.catalogState.hasConnections;
   const listPaddingBottom = Math.max(
     noticeClearance,
     Platform.OS === "ios"
       ? iosBottomClearance
       : floatingTabsEnabled && workspace
         ? workspace.bottomClearance
-        : Math.max(insets.bottom, 16, (fabTop ?? 0) + 12),
+        : showQuickComposer
+          ? Math.max(quickComposerHeight, 76) + 12
+          : Math.max(insets.bottom, 16, (fabTop ?? 0) + 12),
   );
   const listMounted = hasAnyThreads && (Platform.OS !== "android" || threadListItems.length > 0);
   // Android unmounts the list for an empty search. A remount measures rows afresh, so a pixel
@@ -916,6 +918,16 @@ export function HomeScreen(props: HomeScreenProps) {
     props.projects.length,
     m,
   );
+  const quickComposer = showQuickComposer ? (
+    <HomeQuickComposer
+      visible={props.visible}
+      selectedEnvironmentId={props.selectedEnvironmentId}
+      projects={props.projects}
+      projectScopes={projectChoices}
+      onOpenThread={props.onOpenThread}
+      onHeightChange={setQuickComposerHeight}
+    />
+  ) : null;
   const bottomNotice = (
     <ThreadUndoNotice
       visible={props.visible}
@@ -936,7 +948,11 @@ export function HomeScreen(props: HomeScreenProps) {
             )}
             style={{
               paddingBottom:
-                Platform.OS === "ios" ? iosBottomClearance : Math.max(insets.bottom, 24),
+                Platform.OS === "ios"
+                  ? iosBottomClearance
+                  : showQuickComposer
+                    ? Math.max(quickComposerHeight, 76) + 24
+                    : Math.max(insets.bottom, 24),
               paddingTop: emptyTopInset,
               paddingLeft: 32 + (contentSideInsets?.left ?? 0),
               paddingRight: 32 + (contentSideInsets?.right ?? 0),
@@ -969,6 +985,7 @@ export function HomeScreen(props: HomeScreenProps) {
             </View>
           </View>
         </ScreenContent>
+        {quickComposer}
         {bottomNotice}
       </View>
     );
@@ -978,19 +995,13 @@ export function HomeScreen(props: HomeScreenProps) {
 
   const listHeader = (
     <>
+      {inbox.controls}
       {topSpacer}
       {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}
           environments={props.environments}
-          projects={pickableProjectGroups(
-            sortHomeProjectScopes({
-              scopes: projectScopes,
-              threads: props.threads,
-              pendingTasks: [],
-              projectSortOrder: "updated_at",
-            }),
-          ).map((scope) => ({
+          projects={projectChoices.map((scope) => ({
             key: scope.key,
             label: scope.title,
           }))}
@@ -1028,6 +1039,8 @@ export function HomeScreen(props: HomeScreenProps) {
         detail={gt`No threads matching "${{ query: props.searchQuery }}".`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
+    ) : inbox.active ? (
+      <EmptyState title={gt`No results`} detail="" variant="plain" />
     ) : scopedProjectGroup !== null ? (
       <EmptyState
         title={gt`No threads in ${{ name: scopedProjectGroup.title }}`}
@@ -1052,13 +1065,19 @@ export function HomeScreen(props: HomeScreenProps) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface="screen">
+          {inbox.controls}
           <View
             className="flex-1 items-center justify-center px-4"
-            style={{ paddingBottom: insets.bottom }}
+            style={{
+              paddingBottom: showQuickComposer
+                ? Math.max(quickComposerHeight, 76) + 16
+                : insets.bottom,
+            }}
           >
             {listEmpty}
           </View>
         </ScreenContent>
+        {quickComposer}
         {bottomNotice}
       </View>
     );
@@ -1145,6 +1164,7 @@ export function HomeScreen(props: HomeScreenProps) {
           </SwipeableScrollGateProvider>
         </View>
       </ScreenContent>
+      {quickComposer}
       {bottomNotice}
     </View>
   );

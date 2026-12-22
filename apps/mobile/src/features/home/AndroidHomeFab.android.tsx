@@ -89,7 +89,7 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
   const fabPosition = androidHomeFabPosition(insets.bottom, props.sidebar);
   const bottomClearance = floatingTabsEnabled
     ? insets.bottom + FLOATING_TABS.bottom + FLOATING_TABS.edge + size
-    : Math.max(workspace?.bottomClearance ?? 0, fabPosition.bottom + size + 16);
+    : Math.max(workspace?.bottomClearance ?? 0, fabActive ? fabPosition.bottom + size + 16 : 0);
   const context =
     active && (floatingTabsEnabled || fabActive) && workspace
       ? { ...workspace, bottomClearance }
@@ -100,9 +100,10 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
     active && props.reserveSafeAreaBottom
       ? floatingTabsEnabled
         ? { ...insets, bottom: bottomClearance }
-        : fabActive
-          ? { ...insets, bottom: Math.max(insets.bottom, fabPosition.bottom + size) }
-          : insets
+        : {
+            ...insets,
+            bottom: Math.max(insets.bottom, fabActive ? fabPosition.bottom + size : 0),
+          }
       : insets;
 
   // Remount only the FAB when its font or pane changes to clear the cached expanded width.
@@ -140,18 +141,13 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
 
 function CompactComposeButton(props: { bottom: number; onPress: () => void }) {
   const gt = useGT();
-  const { themeAppearance } = useAppearancePreferences();
   const pressMotion = useAndroidPressMotion(0.9);
-  const dark = themeAppearance === "dark";
   return (
     <Animated.View
-      className="absolute right-4 rounded-full"
+      className="absolute right-4 rounded-full bg-primary"
       style={[
         {
           bottom: Math.max(12, props.bottom),
-          backgroundColor: dark ? "#1c1c1e" : "#171717",
-          borderColor: dark ? "rgba(255, 255, 255, 0.14)" : "transparent",
-          borderWidth: dark ? 1 : 0,
           elevation: 6,
         },
         pressMotion.animatedStyle,
@@ -169,7 +165,11 @@ function CompactComposeButton(props: { bottom: number; onPress: () => void }) {
         android_ripple={{ foreground: true }}
         className="size-[54px] items-center justify-center overflow-hidden rounded-full"
       >
-        <SymbolView name="square.and.pencil" size={22} tintColor="#ffffff" />
+        <SymbolView
+          name="square.and.pencil"
+          size={22}
+          tintColorClassName="accent-primary-foreground"
+        />
       </Pressable>
     </Animated.View>
   );

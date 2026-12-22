@@ -27,8 +27,9 @@ export function SelectableMarkdownText(props: SelectableMarkdownTextProps) {
   const gt = useGT();
   const hasCitations = props.markdown.includes("t3-citation:");
   const theme = useUniwindTheme();
-  const selectionColor = themeColorWithAlpha(theme["--color-focus"], 0.32);
-  const selectionHandleColor = theme["--color-focus"];
+  // The focus color can match the user bubble's fill, which would hide a selection inside it.
+  const selectionHandleColor = props.userMessage ? props.textStyle.color : theme["--color-focus"];
+  const selectionColor = themeColorWithAlpha(selectionHandleColor, 0.32);
   const textStyle =
     Platform.OS === "android"
       ? { selectionColor, selectionHandleColor, ...props.textStyle }

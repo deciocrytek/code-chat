@@ -49,11 +49,17 @@ import {
   composerAttachmentsStillUploading,
   composerAttachmentUploadsAtom,
 } from "../../state/composer-attachment-uploads";
-import Animated, { FadeIn, FadeOut, ReduceMotion, useAnimatedRef } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
-import { cancelSendGhost, launchSendGhost } from "./sendMotion";
+import {
+  cancelSendGhost,
+  launchSendGhost,
+  sendGhostEditorNativeId,
+  type SendGhostStyle,
+} from "./sendMotion";
+import { resolveNativeMarkdownTypography } from "../../lib/appearancePreferences";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
   captureComposerDraftInsertion,
@@ -62,8 +68,10 @@ import {
   setComposerDraftText,
   composerContextImportsAtom,
   countComposerDraftAttachmentsAfterSelection,
+  updateComposerDraftSettings,
   useComposerDraft,
   useComposerDraftResetGeneration,
+  useComposerDraftSettings,
   waitForComposerContextImport,
 } from "../../state/use-composer-drafts";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -109,9 +117,22 @@ import { composerAttachmentUploadKey } from "../../lib/composerAttachmentUploadQ
 import {
   buildModelOptions,
   findSelectedModel,
+  groupByProvider,
   isModelSelectionUnavailable,
   serverConfigForCwd,
+  withStoredThreadModelOptions,
 } from "../../lib/modelOptions";
+import { selectThreadModel } from "../../state/thread-model-selection";
+import {
+  rememberModelOptions,
+  withRememberedModelOptions,
+} from "../../state/use-model-option-memory";
+import { useOptionalNewTaskFlow } from "./new-task-flow-provider";
+import {
+  InboxComposerControls,
+  InboxComposerSheetHost,
+  type InboxComposerSheetKind,
+} from "./InboxComposerSheets";
 import { useComposerTextRole } from "../settings/appearance/useScaledTextRole";
 import type { RemoteClientConnectionState } from "../../lib/connection";
 import { Menu } from "../../components/ui/Menu";
@@ -149,7 +170,7 @@ import {
   type NavigationWithFinishTransitioning,
 } from "./use-thread-settings-sheet-presentation";
 
-export const COMPOSER_COLLAPSED_CHROME = 60;
+export const COMPOSER_COLLAPSED_CHROME = Platform.OS === "android" ? 104 : 60;
 export const THREAD_COMPOSER_BOTTOM_GUTTER = COMPOSER_BOTTOM_GUTTER;
 
 const NO_MACHINES: ReadonlyArray<ComposerEnvironmentCandidate> = [];
@@ -284,7 +305,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const messages = useMessages();
   const project = useProject(scopeProjectRef(props.environmentId, props.selectedThread.projectId));
   const projects = useProjects();
-  const { themeVariables: materialTheme } = useAppearancePreferences();
+  const { appearance, fontFamilies, themeVariables: materialTheme } = useAppearancePreferences();
   const composerPanel = materialTheme["--color-composer-panel"];
   const navigation = useNavigation();
   const foregroundColor = useUniwindTheme()["--color-foreground"];
@@ -317,14 +338,17 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
 
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const [previewVideo, setPreviewVideo] = useState<VideoPreviewSource | null>(null);
+  const [inboxSheet, setInboxSheet] = useState<InboxComposerSheetKind | null>(null);
+  const newTaskFlow = useOptionalNewTaskFlow();
   const composerOwnerKey = scopedThreadKey(props.environmentId, props.selectedThread.id);
-  const editorFrame = useAnimatedRef<Animated.View>();
   const composerDraftKey = props.draftKey ?? composerOwnerKey;
+  const threadDraftSettings = useComposerDraftSettings(composerOwnerKey);
   const readResetGeneration = useComposerDraftResetGeneration(composerDraftKey);
   const {
     text: draftMessage,
     attachments: draftAttachments,
     context: draftContext,
+    interactionMode,
   } = useComposerDraft(composerDraftKey);
   const queuedEdit = props.queuedEdit ?? null;
   const ownsActiveDraft = () =>
@@ -578,7 +602,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     queuedEditAttachments.some((attachment) => voiceMessageDuration(attachment) !== null);
   const offeredPromptSuggestion =
     draftMessage.length === 0 ? (props.promptSuggestion ?? null) : null;
-  const editorPlaceholder = offeredPromptSuggestion ?? props.placeholder;
+  const editorPlaceholder =
+    offeredPromptSuggestion ??
+    (Platform.OS === "android" && interactionMode === "plan"
+      ? gt`What should we plan?`
+      : props.placeholder);
   const editorPlaceholderHint = offeredPromptSuggestion === null ? undefined : gt`Space to use`;
   const { usesLargeControls, paddingVertical: surfacePaddingVertical } = useComposerChrome();
   const showsCommandMenu =
@@ -691,6 +719,21 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     settingsSheetPresentation.onEditorFocusChange(false);
     onEditorFocusChange?.(false);
   };
+  // Matches the user bubble the flight lands in.
+  const sendGhostStyle = (): SendGhostStyle => {
+    const { fontSize } = resolveNativeMarkdownTypography(appearance.baseFontSize);
+    const bubbleColor = materialTheme["--color-user-bubble"];
+    return {
+      fontSize,
+      lineHeight: Math.round(fontSize * 1.56),
+      fontFamily: fontFamilies.regular,
+      bubbleStartColor: themeColorWithAlpha(bubbleColor, 0.94),
+      bubbleColor,
+      composerTextColor: materialTheme["--color-foreground"],
+      bubbleTextColor: materialTheme["--color-user-bubble-foreground"],
+    };
+  };
+
   const handleSend = async (followUp?: ActiveTurnComposerAction) => {
     if (isSubmissionLocked || sendBlockedReason !== null) return;
     // Native can accept a paste before the render that disables Send.
@@ -733,7 +776,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             threadKey,
             isDraft: Boolean(props.isDraft),
             text: draftAtSend.text,
-            editor: editorFrame,
+            editorNativeId: sendGhostEditorNativeId(composerDraftKey),
+            style: sendGhostStyle(),
           })
         : null;
     const sent = await settlePromise(() => onSendMessage(followUp, stillSendable));
@@ -858,9 +902,26 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     </>
   ) : null;
 
+  const inbox = Platform.OS === "android";
+  const openInboxSheet = (kind: InboxComposerSheetKind) => {
+    Keyboard.dismiss();
+    setInboxSheet(kind);
+  };
+  const effectiveRuntimeMode =
+    props.isDraft && newTaskFlow
+      ? newTaskFlow.runtimeMode
+      : (threadDraftSettings.runtimeMode ?? props.selectedThread.runtimeMode);
   const modelControl = (
     // Only the expanded label can truncate; shrinking the icon-only control clips the icon.
-    <View className={compactEditor.isExpanded ? "min-w-0 shrink" : "shrink-0"}>
+    <View
+      className={
+        inbox
+          ? "min-w-0 shrink rounded-2xl bg-subtle"
+          : compactEditor.isExpanded
+            ? "min-w-0 shrink"
+            : "shrink-0"
+      }
+    >
       <ComposerModelControl
         size={usesLargeControls ? "large" : "regular"}
         modelOption={currentModelOption}
@@ -869,8 +930,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         reportedSelection={props.reportedModelSelection}
         prompt={draftMessage}
         surfaceColor={composerPanel}
-        iconOnly={!compactEditor.isExpanded}
-        onPress={openSettings}
+        iconOnly={!inbox && !compactEditor.isExpanded}
+        hideOptionsSummary={inbox}
+        onPress={inbox ? () => openInboxSheet("model") : openSettings}
       />
     </View>
   );
@@ -1020,7 +1082,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         <ComposerSurface
           animateLayout={false}
           style={{
-            borderRadius: usesLargeControls ? 29 : 27,
+            borderRadius: inbox ? 23 : usesLargeControls ? 29 : 27,
             borderCurve: "circular",
             overflow: "hidden",
             paddingHorizontal: Platform.OS === "android" ? 3 : 0,
@@ -1078,7 +1140,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 ]}
               ></Animated.View>
               {/* TalkBack orders siblings by position; outside this row the editor reads after Send. */}
-              <Animated.View collapsable={false} ref={editorFrame} style={compactEditor.editorStyle}>
+              <Animated.View
+                collapsable={false}
+                nativeID={sendGhostEditorNativeId(composerDraftKey)}
+                style={compactEditor.editorStyle}
+              >
                 <ComposerEditor
                   hidden={props.hidden}
                   draftKey={composerDraftKey}
@@ -1254,14 +1320,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   compactEditor.isExpanded ? { flex: 1, justifyContent: "flex-end" } : undefined
                 }
               >
-                <Animated.View
-                  key={compactEditor.isExpanded ? "expanded" : "compact"}
-                  className="min-w-0 shrink flex-row items-center"
-                  entering={compactEditor.toolbarControlsEntering}
-                >
-                  {compactControl}
-                  {modelControl}
-                </Animated.View>
+                {!inbox ? (
+                  <Animated.View
+                    key={compactEditor.isExpanded ? "expanded" : "compact"}
+                    className="min-w-0 shrink flex-row items-center"
+                    entering={compactEditor.toolbarControlsEntering}
+                  >
+                    {compactControl}
+                    {modelControl}
+                  </Animated.View>
+                ) : null}
                 <ComposerDictationButton
                   size={usesLargeControls ? "large" : "regular"}
                   state={voiceInput.state}
@@ -1290,10 +1358,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     disabled={!props.canOperateThread || resumingQueue}
                     onPress={() => void handleResumeQueue()}
                   />
-                ) : Platform.OS === "android" &&
-                  !hasContent &&
-                  !dictationOwnsSend &&
-                  queuedEdit === null ? null : (
+                ) : (
                   <SendActionButton
                     size={usesLargeControls ? "large" : "regular"}
                     accessibilityLabel={sendBlockedReason ?? sendLabel}
@@ -1305,6 +1370,35 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               </View>
             </View>
           </View>
+          {inbox ? (
+            <View className="min-w-0 flex-row items-center gap-1 px-1 pb-1">
+              {modelControl}
+              <InboxComposerControls
+                modelOption={currentModelOption}
+                selection={currentModelSelection}
+                reportedSelection={props.reportedModelSelection}
+                prompt={draftMessage}
+                runtimeMode={effectiveRuntimeMode}
+                planning={interactionMode === "plan"}
+                onTogglePlan={
+                  queuedEdit === null &&
+                  selectedProviderStatus &&
+                  selectedProviderStatus.showInteractionModeToggle !== false
+                    ? () =>
+                        updateComposerDraftSettings(composerDraftKey, {
+                          interactionMode: interactionMode === "plan" ? "default" : "plan",
+                        })
+                    : undefined
+                }
+                planDisabled={!props.canOperateThread}
+                compact={compactRowWidth < 360}
+                compactControl={compactControl}
+                large={usesLargeControls}
+                onOpenSheet={openInboxSheet}
+                onUsageLimits={usageLimitsOffered ? openUsageLimits : undefined}
+              />
+            </View>
+          ) : null}
         </ComposerSurface>
 
         {props.connectionState === "connected" && operateDenied ? (
@@ -1316,6 +1410,85 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
 
       <VideoPreviewModal source={previewVideo} onRequestClose={closePreview} />
       <FilePreviewModal source={previewFile} onRequestClose={closePreview} />
+      {inbox && inboxSheet !== null ? (
+        <InboxComposerSheetHost
+          kind={inboxSheet}
+          surfaceColor={materialTheme["--color-card-alt"]}
+          environmentId={
+            props.isDraft && newTaskFlow ? newTaskFlow.selectedEnvironmentId : props.environmentId
+          }
+          projectId={
+            props.isDraft && newTaskFlow
+              ? (newTaskFlow.selectedProject?.id ?? null)
+              : props.selectedThread.projectId
+          }
+          cwd={props.isDraft && newTaskFlow ? newTaskFlow.workspaceCwd : props.projectCwd}
+          {...(lockedProviderInstanceId ? { lockedProviderInstanceId } : {})}
+          providerGroups={
+            props.isDraft && newTaskFlow
+              ? newTaskFlow.providerGroups
+              : groupByProvider(modelOptions)
+          }
+          selectedModel={
+            props.isDraft && newTaskFlow ? newTaskFlow.selectedModel : currentModelSelection
+          }
+          prompt={props.isDraft && newTaskFlow ? newTaskFlow.prompt : draftMessage}
+          onPromptChange={
+            props.isDraft && newTaskFlow ? newTaskFlow.setPrompt : props.onChangeDraftMessage
+          }
+          reportedModelSelection={props.reportedModelSelection ?? null}
+          onSelectModel={(option) => {
+            if (props.isDraft && newTaskFlow) {
+              newTaskFlow.setSelectedModelKey(option.key, option.selection.options);
+              return;
+            }
+            const selection = withStoredThreadModelOptions(
+              option,
+              props.selectedThread.modelSelection,
+            );
+            rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
+            selectThreadModel(
+              {
+                environmentId: props.environmentId,
+                threadId: props.selectedThread.id,
+                draftKey: composerDraftKey,
+              },
+              selection,
+              messages,
+            );
+          }}
+          restoreSelection={withRememberedModelOptions}
+          onUpdateOptionSelections={(options) => {
+            if (props.isDraft && newTaskFlow) {
+              newTaskFlow.setSelectedModelOptions(options);
+              return;
+            }
+            rememberModelOptions(
+              currentModelSelection.instanceId,
+              currentModelSelection.model,
+              options ?? [],
+            );
+            selectThreadModel(
+              {
+                environmentId: props.environmentId,
+                threadId: props.selectedThread.id,
+                draftKey: composerDraftKey,
+              },
+              { ...currentModelSelection, options },
+              messages,
+            );
+          }}
+          runtimeMode={effectiveRuntimeMode}
+          onUpdateRuntimeMode={(runtimeMode) => {
+            if (props.isDraft && newTaskFlow) {
+              newTaskFlow.setRuntimeMode(runtimeMode);
+              return;
+            }
+            updateComposerDraftSettings(composerOwnerKey, { runtimeMode });
+          }}
+          onClose={() => setInboxSheet(null)}
+        />
+      ) : null}
     </Animated.View>
   );
 };

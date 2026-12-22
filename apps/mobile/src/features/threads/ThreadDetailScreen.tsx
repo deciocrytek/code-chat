@@ -616,7 +616,7 @@ function ThreadDetailBody(
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
   const composerBottomInset = useComposerBottomInset();
   // Match ChatGPT's breathing room above the Android keyboard (~13dp instead of 6dp)
-  // while keeping the resting position above the bottom tab bar unchanged.
+  // while keeping the resting position unchanged.
   const composerKeyboardOffset =
     Platform.OS === "android" ? Math.max(0, composerBottomInset - 7) : composerBottomInset;
   const contentPresentationKind = props.contentPresentation.kind;

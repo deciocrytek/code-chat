@@ -36,6 +36,11 @@ export const NativeWorkspaceTabActivityContext = createContext<{
   readonly headerOnly?: boolean;
 } | null>(null);
 /**
+ * Whether the Settings list drawn as a tab of Home is in front. Its route is the focused one, but
+ * the list renders inside Home, which React Navigation reports as unfocused.
+ */
+export const SettingsTabFocusedContext = createContext<boolean | null>(null);
+/**
  * What the shown workspace tab measured per column. UIKit lays out bars and safe areas only for
  * the selected tab, so a tab that hasn't been shown yet starts from these instead.
  */

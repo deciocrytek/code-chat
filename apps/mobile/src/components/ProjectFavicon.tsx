@@ -3,7 +3,7 @@ import { SymbolView } from "./ui/AppSymbol";
 import { AppText } from "./ui/AppText";
 import { Image } from "expo-image";
 import { memo, useLayoutEffect, useMemo, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId, ProjectIconOverride } from "@t3tools/contracts";
 import {
@@ -218,11 +218,15 @@ function ProjectFaviconImage(props: {
   const showImage = faviconRequest !== null && status === "loaded";
   const fallbackGlyph = showImage ? null : projectAutoMonogram(props.projectTitle);
 
+  const cornerRadius = Platform.OS === "android" ? props.size * 0.28 : props.size * 0.16;
+
   return (
     <View
       style={{
         width: props.size,
         height: props.size,
+        borderRadius: cornerRadius,
+        overflow: "hidden",
         alignItems: "center",
         justifyContent: "center",
       }}
@@ -252,7 +256,7 @@ function ProjectFaviconImage(props: {
           style={{
             width: props.size,
             height: props.size,
-            borderRadius: props.size * 0.16,
+            borderRadius: cornerRadius,
             ...(showImage ? {} : { position: "absolute" as const, opacity: 0 }),
           }}
           contentFit="contain"

@@ -3,7 +3,7 @@ import { isSettingsRoute } from "../features/settings/settings-navigation";
 import { resetRootStack, type RootStackNavigation } from "./root-stack-reset";
 
 // Back follows history; Git confirmations can stack copies of the current thread, so skip those too.
-function androidWorkspaceBackTarget(state: NavigationState) {
+export function androidWorkspaceBackTarget(state: NavigationState) {
   let index = state.index;
   const params = state.routes[index]?.params as ReactNavigation.RootParamList["Thread"] | undefined;
   if (state.routes[index]?.name === "Thread" && params) {

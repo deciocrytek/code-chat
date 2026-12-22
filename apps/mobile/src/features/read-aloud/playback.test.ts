@@ -281,6 +281,28 @@ it("cancels Android default speech while the native engine initializes", async (
   expect(Speech.speak).not.toHaveBeenCalled();
 });
 
+it("uses Android's default voice when the speech engine cannot list voices", async () => {
+  using _os = vi.spyOn(Platform, "OS", "get").mockReturnValue("android");
+  vi.mocked(Speech.getAvailableVoicesAsync).mockRejectedValueOnce(
+    new Error("Unable to get voices"),
+  );
+  vi.mocked(Speech.speak).mockImplementationOnce((_text, options) => options?.onDone?.());
+  try {
+    await readAloudController.start("android-fallback", "Read this", {
+      ...DEFAULT_READ_ALOUD_SETTINGS,
+      provider: "system",
+      voice: "selected-voice",
+    });
+    expect(Speech.speak).toHaveBeenLastCalledWith(
+      "Read this.",
+      expect.not.objectContaining({ voice: expect.anything() }),
+    );
+    expect(readAloudController.getSnapshot().status).toBe("idle");
+  } finally {
+    readAloudController.stop();
+  }
+});
+
 it("requests Android transient audio focus before system speech and abandons it on finish", async () => {
   using _os = vi.spyOn(Platform, "OS", "get").mockReturnValue("android");
   androidAudioFocusMock.requestTransientAudioFocus.mockClear();

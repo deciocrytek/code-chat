@@ -1,9 +1,9 @@
+import { useInboxFilters } from "./InboxFilters";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import {
   useAppearancePreferences,
   useAndroidFloatingTabs,
@@ -74,7 +74,7 @@ import {
   buildHomeProjectScopes,
   homeProjectIconFallbacksByKey,
   resolveHomeProjectFilterScope,
-  sortHomeProjectScopes,
+  projectPickerScopes,
 } from "../home/homeThreadList";
 import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "../home/thread-swipe-actions";
 import { usePendingTaskListActions } from "../home/usePendingTaskListActions";
@@ -246,17 +246,12 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       ),
     [projects, options.selectedEnvironmentId, options.projectGroupingMode, messages],
   );
-  const projectFilterOptions = pickableProjectGroups(
-    sortHomeProjectScopes({
-      scopes: projectScopes,
-      threads,
-      pendingTasks: [],
-      projectSortOrder: "updated_at",
+  const projectFilterOptions = projectPickerScopes(projectScopes, threads, pendingTasks).map(
+    (scope) => ({
+      key: scope.key,
+      label: scope.title,
     }),
-  ).map((scope) => ({
-    key: scope.key,
-    label: scope.title,
-  }));
+  );
   const projectIconFallbacksByKey = useMemo(
     () => homeProjectIconFallbacksByKey(projectScopes),
     [projectScopes],
@@ -367,6 +362,12 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
+  const inbox = useInboxFilters(
+    launchingThreads,
+    options.selectedEnvironmentId !== null ||
+      selectedProjectScope !== null ||
+      props.searchQuery.trim().length > 0,
+  );
   const {
     layout: threadListLayout,
     items: threadListItems,
@@ -374,7 +375,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     olderSettledShelf,
     olderSettledFailed,
   } = useThreadList({
-    threads: launchingThreads,
+    threads: inbox.threads,
     pendingTasks,
     environmentId: options.selectedEnvironmentId,
     projectRefs: selectedProjectScope === null ? null : selectedProjectScope.projectRefs,
@@ -396,6 +397,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     workingShelfEnabled,
     workingShelfExpanded,
     projectFolders,
+    ...inbox.options,
     snoozedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
@@ -812,9 +814,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 : threadSearch.failed
                   ? gt`Couldn't search thread messages`
                   : gt`No matching threads`
-              : selectedProjectScope !== null
-                ? gt`No threads in ${{ project: selectedProjectScope.title }}`
-                : gt`No threads yet`}
+              : inbox.active
+                ? gt`No results`
+                : selectedProjectScope !== null
+                  ? gt`No threads in ${{ project: selectedProjectScope.title }}`
+                  : gt`No threads yet`}
       </Text>
       {showAddEnvironment ? (
         <View className={Platform.OS === "android" ? "self-center" : "px-2"}>
@@ -886,9 +890,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     );
   }
 
-  // Android: the bar floats below the list.
   return (
     <View testID="thread-navigation-sidebar" className="flex-1 bg-header">
+      {header}
       <View
         ref={bindContainer}
         className="flex-1"
@@ -902,7 +906,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         }}
       >
         {listItems.length === 0 ? (
-          <View className="flex-1 items-center justify-center">{listEmpty}</View>
+          <>
+            {inbox.controls}
+            <View className="flex-1 items-center justify-center">{listEmpty}</View>
+          </>
         ) : (
           <SwipeableScrollGateProvider enabled={swipeEnabled}>
             <GestureDetector gesture={sidebarScrollGesture}>
@@ -923,6 +930,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 itemsAreEqual={sidebarItemsAreEqual}
                 keyExtractor={(item) => item.key}
                 renderItem={renderListItem}
+                ListHeaderComponent={inbox.controls}
                 contentContainerStyle={{
                   paddingBottom: androidListPaddingBottom,
                   paddingTop: 6,
@@ -940,7 +948,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           </SwipeableScrollGateProvider>
         )}
       </View>
-      {header}
       <ThreadUndoNotice
         visible={props.visible}
         onOpenThread={props.onOpenThread}

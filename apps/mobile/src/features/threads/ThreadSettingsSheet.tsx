@@ -44,7 +44,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 import { READABLE_WIDTH_STYLE, ROW_MIN_HEIGHT } from "../../components/ui/listMetrics";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import Animated, {
@@ -291,7 +291,7 @@ function SwitchRow(props: {
   );
 }
 
-type ThreadSettingsSessionProps = {
+export type ThreadSettingsSessionProps = {
   readonly environmentId: EnvironmentId | null;
   readonly projectId: ProjectId | null;
   readonly cwd: string | null;
@@ -346,7 +346,7 @@ type ThreadSettingsSessionValue = {
 
 const ThreadSettingsSessionContext = createContext<ThreadSettingsSessionValue | null>(null);
 
-function ThreadSettingsSessionProvider(
+export function ThreadSettingsSessionProvider(
   props: ThreadSettingsSessionProps & { readonly children: ReactNode },
 ) {
   const gt = useGT();
@@ -634,7 +634,7 @@ function ProviderWorkspaceSnapshotScan(props: {
   return null;
 }
 
-function useThreadSettingsSession() {
+export function useThreadSettingsSession() {
   const value = use(ThreadSettingsSessionContext);
   if (!value) {
     throw new Error("useThreadSettingsSession must be used inside ThreadSettingsSessionProvider.");
@@ -917,7 +917,11 @@ function ThreadSettingsOptionsItem(props: {
         <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
           <OptionMenu
             isLast
-            label={gt({ context: "agent permission mode setting" })`Runtime`}
+            label={
+              Platform.OS === "android"
+                ? gt`Permissions`
+                : gt({ context: "agent permission mode setting" })`Runtime`
+            }
             value={(() => {
               const label = session.runtimeModeChoices.find(
                 (choice) => choice.mode === session.runtimeMode,

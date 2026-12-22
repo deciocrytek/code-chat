@@ -1,6 +1,6 @@
-import * as Haptics from "expo-haptics";
 import { cloneElement, isValidElement, type ReactElement } from "react";
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
+import { touchFeedback } from "../../lib/touchFeedback";
 import type { MenuProps } from "./Menu.types";
 
 export function Menu(props: MenuProps) {
@@ -17,7 +17,7 @@ export function Menu(props: MenuProps) {
         {(open) =>
           cloneElement(child, {
             onLongPress: () => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              touchFeedback("longPress");
               open();
             },
           })

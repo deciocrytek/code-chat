@@ -16,10 +16,9 @@ import { followReadAloud } from "./readAloudFollow";
 import { readAloudSelectionSource, readAloudTapSource } from "./readAloudTap";
 import { readAloudController } from "./playback";
 
-/** The web's `--read-aloud-block` and `--read-aloud-word`: its info blue at these strengths. */
 const READ_ALOUD_TINT = {
-  light: { block: "rgba(59, 130, 246, 0.09)", word: "rgba(59, 130, 246, 0.32)" },
-  dark: { block: "rgba(59, 130, 246, 0.22)", word: "rgba(59, 130, 246, 0.55)" },
+  light: { block: "rgba(28, 28, 30, 0.06)", word: "rgba(28, 28, 30, 0.2)" },
+  dark: { block: "rgba(247, 247, 249, 0.1)", word: "rgba(247, 247, 249, 0.34)" },
 };
 const NO_HIGHLIGHTS: ReadonlyArray<TextHighlight> = [];
 

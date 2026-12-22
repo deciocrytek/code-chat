@@ -4,7 +4,9 @@ const path = require("node:path");
 const {
   AndroidConfig,
   withAndroidColors,
+  withAndroidColorsNight,
   withAndroidManifest,
+  withAndroidStyles,
   withAppBuildGradle,
   withDangerousMod,
   withStringsXml,
@@ -48,6 +50,7 @@ function withIcon(config) {
         fs.mkdirSync(path.join(res, dir), { recursive: true });
         fs.copyFileSync(path.join(ASSETS, from), path.join(res, dir, to));
       };
+      copy("code_chat_background.xml", "drawable", "code_chat_background.xml");
       copy("code_chat_mark.xml", "drawable", "code_chat_mark.xml");
       copy("code_chat_mark_monochrome.xml", "drawable", "code_chat_mark_monochrome.xml");
       copy("code_chat_launcher.xml", "mipmap-anydpi-v26", "code_chat_launcher.xml");
@@ -59,6 +62,35 @@ function withIcon(config) {
     const application = AndroidConfig.Manifest.getMainApplicationOrThrow(next.modResults);
     application.$["android:icon"] = "@mipmap/code_chat_launcher";
     application.$["android:roundIcon"] = "@mipmap/code_chat_launcher";
+    return next;
+  });
+}
+
+// AppCompat's teal accent colors the cursor, handles and selection of every plain text field.
+function withMonochromeAccent(config) {
+  const assign = (ink) => (next) => {
+    for (const [name, value] of [
+      ["codeChatAccent", ink],
+      ["codeChatHighlight", ink.replace("#", "#52")],
+    ]) {
+      next.modResults = AndroidConfig.Colors.assignColorValue(next.modResults, { name, value });
+    }
+    return next;
+  };
+  config = withAndroidColors(config, assign("#1C1C1E"));
+  config = withAndroidColorsNight(config, assign("#F7F7F9"));
+  return withAndroidStyles(config, (next) => {
+    for (const [name, value] of [
+      ["colorAccent", "@color/codeChatAccent"],
+      ["android:textColorHighlight", "@color/codeChatHighlight"],
+    ]) {
+      next.modResults = AndroidConfig.Styles.assignStylesValue(next.modResults, {
+        add: true,
+        parent: AndroidConfig.Styles.getAppThemeGroup(),
+        name,
+        value,
+      });
+    }
     return next;
   });
 }
@@ -129,5 +161,5 @@ function assertT3ConnectConfigured(config) {
 module.exports = function withCodeChatPersonalBuild(config) {
   if (process.env.T3CODE_ANDROID_PERSONAL_BUILD !== "1") return config;
   assertT3ConnectConfigured(config);
-  return withReleaseSigning(withIcon(withIdentity(config)));
+  return withReleaseSigning(withMonochromeAccent(withIcon(withIdentity(config))));
 };

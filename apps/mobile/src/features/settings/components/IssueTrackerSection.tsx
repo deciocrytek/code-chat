@@ -28,6 +28,7 @@ import { AppText as Text } from "../../../components/ui/AppText";
 import { Button } from "../../../components/ui/Button";
 import { Menu } from "../../../components/ui/Menu";
 import { SecretTextInput } from "../../../components/ui/SecretTextInput";
+import { useProjectsInSidebarOrder } from "../../home/projects-in-sidebar-order";
 import { useProjects } from "../../../state/entities";
 import { issueTrackerEnvironment } from "../../../state/issueTrackers";
 import { useEnvironmentQuery } from "../../../state/query";
@@ -277,7 +278,9 @@ export function IssueTrackerProjectRows(props: {
   const bind = useAtomCommand(issueTrackerEnvironment.bindProject, {
     label: `bind project to ${tracker.displayName}`,
   });
-  const projects = useProjects().filter((project) => project.environmentId === environmentId);
+  const projects = useProjectsInSidebarOrder(useProjects()).filter(
+    (project) => project.environmentId === environmentId,
+  );
   const [picks, setPicks] = useState<Partial<Record<ProjectId, ReadonlyArray<string>>>>({});
   const [saving, setSaving] = useState(false);
   const held = Object.values(picks).some((scopes) => scopes !== undefined);

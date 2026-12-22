@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { useComposerAttachmentActions } from "./use-composer-attachment-actions";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import * as Effect from "effect/Effect";
@@ -379,8 +380,11 @@ export function useThreadComposerState(input: {
     selectedDraft.freshContext === true,
   );
   const runtimeMode = threadDraftSettings.runtimeMode ?? selectedThread?.runtimeMode ?? null;
-  // Plan mode is not offered to users; every send runs in build mode.
-  const interactionMode = selectedThread ? DEFAULT_PROVIDER_INTERACTION_MODE : null;
+  const interactionMode = selectedThread
+    ? Platform.OS === "android"
+      ? (selectedDraft.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE)
+      : DEFAULT_PROVIDER_INTERACTION_MODE
+    : null;
   const canSwitchThreadProvider = threadAllowsProviderSwitch({
     thread: selectedThreadShell,
     projection: selectedThreadProjection?.projection,
@@ -966,7 +970,10 @@ export function useThreadComposerState(input: {
       context: draft.context,
       modelSelection,
       runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
-      interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+      interactionMode:
+        Platform.OS === "android"
+          ? (draft.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE)
+          : DEFAULT_PROVIDER_INTERACTION_MODE,
       ...(compactBeforeSend
         ? { compactBeforeSend, dispatchMode: "queue" as const }
         : followUpDispatchMode === null

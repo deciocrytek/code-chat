@@ -216,6 +216,10 @@ vi.mock("../../../components/ui/useAndroidControlSizing", () => ({
   useAndroidControlSizing: () => ({ fabClearance: 64, iconSize: 24, scale: 1, fabSize: 56 }),
 }));
 vi.mock("../../home/HomeRouteScreen", () => ({ HomeRouteScreen: () => null }));
+vi.mock("../../settings/SettingsRouteScreen", () => ({ SettingsListScreen: () => null }));
+// The DOM test environment has no idle queue; the tab prewarm it schedules is not under test.
+vi.stubGlobal("requestIdleCallback", () => 0);
+vi.stubGlobal("cancelIdleCallback", () => undefined);
 vi.mock("../../pull-requests/PullRequestFilterMenuContext", () => ({
   PullRequestFilterMenuProvider: ({ children }: { children: ReactNode }) =>
     createElement("div", null, children),

@@ -2,6 +2,7 @@ import {
   createNavigatorFactory,
   StackRouter,
   useNavigationBuilder,
+  usePreventRemoveContext,
   type NavigatorTypeBagBase,
   type ParamListBase,
   type StackActionHelpers,
@@ -22,19 +23,61 @@ import { use, type ComponentProps } from "react";
 import { BottomSheetContext } from "../../components/ui/BottomSheetContext";
 import { RoutedFormSheetContext } from "../../components/ui/RoutedFormSheetContext";
 
+import { androidWorkspaceBackTarget } from "../../lib/android-workspace-navigation";
+import { AndroidCardStack } from "../../native/AndroidCardStack";
 import {
   isPresentedRoute,
   projectStackPresentation,
 } from "../../native/workspace-stack-projection";
+import { useAdaptiveWorkspaceLayout } from "./adaptive-workspace-context";
 import {
   WorkspaceColumnsRendererContext,
   WorkspacePresentationHostContext,
+  WorkspaceSettingsRouteContext,
   WorkspaceVisibleRouteContext,
 } from "./workspace-presentation-context";
 
 type ViewProps = ComponentProps<typeof NativeStackView>;
 type Descriptor = ViewProps["descriptors"][string];
 type Route = ViewProps["state"]["routes"][number];
+
+/** The workspace's pages. Back is Android's own, with its preview, when it would just pop one. */
+function WorkspaceCards(
+  props: Omit<ComponentProps<typeof AndroidCardStack>, "jsHandlesBack"> & {
+    /** A sheet or full-screen page is open over them. */
+    readonly covered: boolean;
+  },
+) {
+  const { covered, ...stack } = props;
+  const { layout } = useAdaptiveWorkspaceLayout();
+  const { preventedRoutes } = usePreventRemoveContext();
+  const { routes } = props.state;
+  const top = routes.at(-1)!;
+  // Home draws the Settings list as one of its tabs, so only the pages above it are cards.
+  const settings = layout.usesSplitView
+    ? undefined
+    : routes.find((route) => route.name === "Settings");
+  const cards = settings ? routes.filter((route) => route !== settings) : routes;
+  const popsOnePage =
+    routes.length === 1
+      ? top.name === "Home"
+      : top !== settings && androidWorkspaceBackTarget(props.state) === routes.length - 2;
+  return (
+    <WorkspaceSettingsRouteContext value={settings ? props.descriptors[settings.key]! : null}>
+      <AndroidCardStack
+        {...stack}
+        state={settings ? { ...props.state, routes: cards, index: cards.length - 1 } : props.state}
+        jsHandlesBack={
+          covered ||
+          layout.usesSplitView ||
+          !popsOnePage ||
+          (top.state?.index ?? 0) > 0 ||
+          Object.values(preventedRoutes).some((route) => route.preventRemove)
+        }
+      />
+    </WorkspaceSettingsRouteContext>
+  );
+}
 
 function WorkspaceStackView(props: ViewProps) {
   const renderColumns = use(WorkspaceColumnsRendererContext);
@@ -59,13 +102,15 @@ function WorkspaceStackView(props: ViewProps) {
     render: () => (
       <WorkspaceVisibleRouteContext value={visibleRoute.key}>
         {renderColumns(
-          <NativeStackView
-            {...props}
+          <WorkspaceCards
+            descriptors={props.descriptors}
+            navigation={props.navigation}
+            covered={projection.overlays.length > 0}
             state={{
               ...props.state,
               routes: workspaceRoutes,
               index: workspaceRoutes.length - 1,
-              preloadedRoutes: props.state.preloadedRoutes.filter((route) => !isOverlay(route)),
+              preloadedRoutes: [],
             }}
           />,
           home ? props.descriptors[home.key]?.render() : null,

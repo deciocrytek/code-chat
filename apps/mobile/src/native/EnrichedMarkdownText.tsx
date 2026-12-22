@@ -36,6 +36,7 @@ import { notifyClipboardWriteStart } from "../lib/clipboardWriteObserver";
 import { writeCopiedSelectionComposerContext } from "./selectionCopyComposerContext";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import type { HighlightScheme } from "../lib/highlights";
+import { isDarkThemeColor } from "../lib/mobileTheme";
 import {
   enrichedTextLinkRegex,
   enrichedModelDetails,
@@ -172,6 +173,7 @@ function enrichedStyle(
     },
     taskList: {
       checkedColor: style.linkColor,
+      checkmarkColor: isDarkThemeColor(style.linkColor) ? "#ffffff" : "#000000",
       checkedTextColor: style.color,
       borderColor: style.mutedColor,
       checkedStrikethrough: false,
@@ -386,15 +388,21 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     }
   };
   const { fontScale } = useWindowDimensions();
+  // A user bubble can be the opposite shade of the page, so its code follows its own text.
+  const highlightScheme: HighlightScheme = props.userMessage
+    ? isDarkThemeColor(props.textStyle.codeColor)
+      ? "light"
+      : "dark"
+    : themeAppearance;
   const baseMarkdownStyle = useMemo(() => {
-    const style = enrichedStyle(props.textStyle, themeAppearance === "dark", fontScale);
+    const style = enrichedStyle(props.textStyle, highlightScheme === "dark", fontScale);
     return {
       ...style,
       paragraph: props.textAlign
         ? { ...style.paragraph, textAlign: props.textAlign }
         : style.paragraph,
     };
-  }, [props.textStyle, props.textAlign, themeAppearance, fontScale]);
+  }, [props.textStyle, props.textAlign, highlightScheme, fontScale]);
   // Link variants change as a message streams. The code renderer reads only the base style, so
   // it stays the same function and the library keeps its rendered blocks.
   const markdownStyle = useMemo(
@@ -418,7 +426,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
         props.textStyle,
         baseMarkdownStyle,
         mathEnabled,
-        themeAppearance,
+        highlightScheme,
         accessibilityLabels,
         selectionMenuConfig,
       ),

@@ -137,7 +137,7 @@ export function sortHomeProjectScopes(input: {
     readonly projectId: ProjectId;
     readonly createdAt: string;
   }>;
-  readonly projectSortOrder: HomeProjectSortOrder;
+  readonly projectSortOrder: HomeProjectSortOrder | "last_used";
 }): ReadonlyArray<HomeProjectScope> {
   const scopeKeyByProjectRef = new Map(
     input.scopes.flatMap((scope) =>
@@ -160,7 +160,9 @@ export function sortHomeProjectScopes(input: {
     if (thread.archivedAt !== null) continue;
     recordActivity(
       scopeKeyByProjectRef.get(projectKey(thread.environmentId, thread.projectId)),
-      getThreadSortTimestamp(thread, input.projectSortOrder),
+      input.projectSortOrder === "last_used"
+        ? Math.max(getThreadSortTimestamp(thread, "updated_at"), thread.opens?.openedAt ?? 0)
+        : getThreadSortTimestamp(thread, input.projectSortOrder),
     );
   }
   for (const pendingTask of input.pendingTasks) {
@@ -183,7 +185,10 @@ export function sortHomeProjectScopes(input: {
           latestActivityByScope.get(scope.key) ??
           Math.max(
             ...scope.projects.map((project) =>
-              getProjectSortTimestamp(project, input.projectSortOrder),
+              getProjectSortTimestamp(
+                project,
+                input.projectSortOrder === "last_used" ? "created_at" : input.projectSortOrder,
+              ),
             ),
           ),
         title: scope.title,

@@ -8,7 +8,6 @@ import { Platform } from "react-native";
 import { useGT, useMessages } from "gt-react-native";
 
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import {
   enterThreadSelection,
   exitThreadSelection,
@@ -40,7 +39,7 @@ import {
 import {
   buildHomeProjectScopes,
   resolveHomeProjectFilterScope,
-  sortHomeProjectScopes,
+  projectPickerScopes,
 } from "./homeThreadList";
 import { usePendingTaskListActions } from "./usePendingTaskListActions";
 import { useThreadListActions } from "./useThreadListActions";
@@ -161,20 +160,13 @@ export function HomeRouteScreen() {
       ),
     [listOptions.projectGroupingMode, projects, selectedEnvironmentId, m],
   );
+  const projectChoices = useMemo(
+    () => projectPickerScopes(projectScopes, threads, pendingTasks),
+    [projectScopes, threads, pendingTasks],
+  );
   const projectFilterOptions = useMemo(
-    () =>
-      pickableProjectGroups(
-        sortHomeProjectScopes({
-          scopes: projectScopes,
-          threads,
-          pendingTasks: [],
-          projectSortOrder: "updated_at",
-        }),
-      ).map((scope) => ({
-        key: scope.key,
-        label: scope.title,
-      })),
-    [projectScopes, threads],
+    () => projectChoices.map((scope) => ({ key: scope.key, label: scope.title })),
+    [projectChoices],
   );
   const selectedProjectKey =
     resolveHomeProjectFilterScope(projectScopes, projects, listOptions)?.key ?? null;
@@ -205,6 +197,7 @@ export function HomeRouteScreen() {
       <WorkspaceListHeader
         accessibilityLabel={gt`T3 Code, Threads`}
         onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
+        onNewChat={startNewTask}
         search={{
           value: searchQuery,
           onChangeText: setSearchQuery,
@@ -270,9 +263,9 @@ export function HomeRouteScreen() {
         onHasSelectableThreadsChange={setHasSelectableThreads}
         onStartNewTask={startNewTask}
         pendingTasks={pendingTasks}
-        projectGroupingMode={listOptions.projectGroupingMode}
+        projectScopes={projectScopes}
+        projectChoices={projectChoices}
         projects={projects}
-        projectSortOrder={listOptions.projectSortOrder}
         searchQuery={searchQuery}
         selectedEnvironmentId={selectedEnvironmentId}
         selectedProjectKey={selectedProjectKey}

@@ -3,7 +3,11 @@ import { use, useEffect, useEffectEvent } from "react";
 import { BackHandler } from "react-native";
 
 import { usePaneRole } from "../components/ui/Pane";
-import { NativeWorkspaceTabActivityContext } from "../native/v5-workspace-context";
+import { useHoldBackForJs } from "./predictiveBack";
+import {
+  NativeWorkspaceTabActivityContext,
+  SettingsTabFocusedContext,
+} from "../native/v5-workspace-context";
 
 /**
  * Android hardware back while `active` and the owning screen is focused.
@@ -15,8 +19,11 @@ export function useHardwareBack(active: boolean, onBack: () => boolean) {
   const inSidebar = usePaneRole() === "sidebar";
   // A retained tab stays mounted while another tab is shown.
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
-  const focused = (useIsFocused() || inSidebar) && tabActive;
+  const routeFocused = useIsFocused();
+  const settingsTabFocused = use(SettingsTabFocusedContext);
+  const focused = ((settingsTabFocused ?? routeFocused) || inSidebar) && tabActive;
   const handleBack = useEffectEvent(onBack);
+  useHoldBackForJs(active && focused);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to BackHandler for the focused screen's lifetime
   useEffect(() => {
     if (!active || !focused) return;

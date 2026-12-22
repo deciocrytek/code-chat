@@ -1,4 +1,5 @@
-import { createContext, type ReactElement, type ReactNode } from "react";
+import type { NavigationContext, NavigationRouteContext } from "@react-navigation/native";
+import { createContext, type ContextType, type ReactElement, type ReactNode } from "react";
 
 /** Android's native presentation stack surrounds all workspace columns. */
 export const WorkspacePresentationHostContext = createContext(false);
@@ -11,3 +12,8 @@ export const WorkspaceColumnsRendererContext = createContext<
  * this route, so the workspace columns beside it keep their layout under the overlay.
  */
 export const WorkspaceVisibleRouteContext = createContext<string | null>(null);
+/** The open Settings route on a compact Android window, where Home draws its list as a tab. */
+export const WorkspaceSettingsRouteContext = createContext<{
+  readonly navigation: ContextType<typeof NavigationContext>;
+  readonly route: ContextType<typeof NavigationRouteContext>;
+} | null>(null);

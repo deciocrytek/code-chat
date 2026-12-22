@@ -344,7 +344,7 @@ export function ComposerActionButton(props: {
             : props.disabled
               ? "bg-foreground/12"
               : android
-                ? "bg-foreground"
+                ? "bg-user-bubble"
                 : "bg-primary",
         )}
       >
@@ -366,7 +366,7 @@ export function ComposerActionButton(props: {
                 : props.disabled
                   ? "accent-foreground"
                   : android
-                    ? "accent-screen"
+                    ? "accent-user-bubble-foreground"
                     : "accent-primary-foreground"
             }
             type="monochrome"

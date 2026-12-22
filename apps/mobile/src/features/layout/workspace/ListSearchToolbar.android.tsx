@@ -1,9 +1,10 @@
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useNavigationState } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useEffect } from "react";
 import { BackHandler, Keyboard } from "react-native";
 import { AppBar } from "../../../components/ui/AppBar";
 import { appBarMenuItemsFromActions } from "../../../components/ui/menuActionItems";
+import { useHoldBackForJs } from "../../../lib/predictiveBack";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
 import type { SharedSlotTab } from "./navigation-tab-order";
@@ -27,6 +28,9 @@ export function ListSearchToolbar(props: {
   const { onRequestVisibility } = props;
   const tab = useWorkspaceTabsSelector((state) => state.tabs[section])!;
   const searching = tab.searchMode !== "resting";
+  const homeFocused = useNavigationState((state) => state.routes[state.index]?.name === "Home");
+  const tabSelected = useWorkspaceTabsSelector((state) => state.selectedTab === section);
+  useHoldBackForJs(searching && homeFocused && tabSelected === true);
   const openPullRequestReference = useOpenPullRequestReference();
   const openSearch = () => {
     onRequestVisibility?.();

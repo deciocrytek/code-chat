@@ -112,6 +112,7 @@ export function IssuesScreen(
   props: {
     readonly sidebar?: boolean;
     readonly selectedIssueKey?: string | null;
+    readonly headerOnly?: boolean;
     /** Places the list under a header of the caller's (the Android toolbar). */
     readonly renderFrame?: (filters: PullRequestFilterMenu | null, list: ReactNode) => ReactNode;
   } = {},
@@ -174,7 +175,7 @@ export function IssuesScreen(
   const targets = scopedConnected
     .map((environment) => ({ environmentId: environment.environmentId, input: listInput }))
     .sort((left, right) => left.environmentId.localeCompare(right.environmentId));
-  const list = useIssueList(targets);
+  const list = useIssueList(props.headerOnly ? [] : targets);
 
   const [pagesAtom] = useState(() =>
     Atom.make<ReadonlyMap<EnvironmentId, HeldIssuePage>>(new Map()),
@@ -394,7 +395,7 @@ export function IssuesScreen(
         }
       : null;
 
-  const content = (
+  const content = props.headerOnly ? null : (
     <View className={sidebar ? "flex-1 bg-drawer" : "flex-1 bg-screen"}>
       <LegendList
         ref={listRef}

@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.text.format.DateFormat
+import android.view.HapticFeedbackConstants
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
@@ -46,7 +47,14 @@ class T3NativeControlsModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("T3NativeControls")
 
-    Events("onTransientAudioFocusLoss")
+    Events("onTransientAudioFocusLoss", "onSendGhostFinished")
+
+    AsyncFunction("launchSendGhost") { spec: SendGhostSpec ->
+      val activity = appContext.currentActivity ?: return@AsyncFunction false
+      T3SendGhost.launch(activity, spec) { id -> sendEvent("onSendGhostFinished", mapOf("id" to id)) }
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("cancelSendGhost") { id: Int -> T3SendGhost.cancel(id) }.runOnQueue(Queues.MAIN)
 
     // React Native sets this once, at launch, from the system theme rather than the app's.
     AsyncFunction("setNavigationBarStyle") { light: Boolean ->
@@ -55,6 +63,21 @@ class T3NativeControlsModule : Module() {
       val window = appContext.currentActivity?.window ?: return@AsyncFunction
       val controller = WindowCompat.getInsetsController(window, window.decorView)
       controller.isAppearanceLightNavigationBars = light
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("setJsHandlesBack") { handles: Boolean -> T3BackGate.set(handles) }
+      .runOnQueue(Queues.MAIN)
+
+    // The system's own ticks, which follow the phone's touch feedback setting.
+    AsyncFunction("performTouchFeedback") { kind: String ->
+      val view = appContext.currentActivity?.window?.decorView ?: return@AsyncFunction
+      val constant = when {
+        kind == "longPress" -> HapticFeedbackConstants.LONG_PRESS
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+          HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+        else -> HapticFeedbackConstants.CLOCK_TICK
+      }
+      view.performHapticFeedback(constant)
     }.runOnQueue(Queues.MAIN)
 
     Function("is24HourFormat") {

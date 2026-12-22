@@ -16,6 +16,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
+import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
 import { useProject, useProjects } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { environmentThreadShells } from "../../state/threads";
@@ -93,7 +94,7 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
     environmentThreadShells.threadWorkspaceAtom({ environmentId, threadId }),
   );
   const current = useProject(thread ? scopeProjectRef(environmentId, thread.projectId) : null);
-  const projects = useProjects().filter(
+  const projects = useProjectsInSidebarOrder(useProjects()).filter(
     (project) =>
       project.environmentId === environmentId &&
       project.archivedAt == null &&

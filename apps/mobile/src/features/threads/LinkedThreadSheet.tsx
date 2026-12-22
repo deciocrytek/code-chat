@@ -174,7 +174,11 @@ function LinkedThreadEntry(props: {
   if (entry.type !== "message" || entry.message.text.trim() === "") return null;
   return entry.message.role === "user" ? (
     <View className="max-w-[88%] self-end rounded-2xl bg-user-bubble px-3.5 py-2.5">
-      <Text selectable className="text-sm text-user-bubble-foreground">
+      <Text
+        selectable
+        className="text-sm text-user-bubble-foreground"
+        selectionColorClassName="accent-user-bubble-foreground/32"
+      >
         {entry.message.text}
       </Text>
     </View>

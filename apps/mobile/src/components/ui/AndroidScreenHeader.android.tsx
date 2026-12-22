@@ -9,9 +9,7 @@ import { NativeAppBar } from "./NativeAppBar.android";
 import { IconButton } from "./IconButton";
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
 import { splitAndroidHeaderActions } from "./headerMenu.android";
-import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { useScaledTextRole } from "../../features/settings/appearance/useScaledTextRole";
-import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { AppText } from "./AppText";
 import { useToolbarLayout } from "./useToolbarLayout";
 import { useControlTheme } from "./useControlTheme";
@@ -56,7 +54,6 @@ export function AndroidScreenHeader(props: {
 }) {
   const gt = useGT();
   const { colors } = useControlTheme();
-  const { themeAppearance } = useAppearancePreferences();
   const titleTypography = useScaledTextRole("title");
   const subtitleTypography = useScaledTextRole("label");
   const inFormSheet = use(RoutedFormSheetContext);
@@ -68,15 +65,6 @@ export function AndroidScreenHeader(props: {
   );
 
   if (props.floating) {
-    const dark = themeAppearance === "dark";
-    const screenColor = colors["--color-screen"];
-    const pillStyle = {
-      backgroundColor: dark ? "rgba(28, 28, 30, 0.90)" : "rgba(255, 255, 255, 0.94)",
-      borderColor: dark ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.06)",
-      borderWidth: 1,
-      shadowColor: dark ? "#000000" : "rgba(0, 0, 0, 0.24)",
-      elevation: dark ? 2 : 1.5,
-    } as const;
     const hasTrailing =
       visibleActions.length > 0 || overflowActions.length > 0 || Boolean(props.trailing);
     return (
@@ -85,21 +73,22 @@ export function AndroidScreenHeader(props: {
         onLayout={(event) => setHeaderWidth(event.nativeEvent.layout.width)}
         style={{
           paddingTop: paddingTop + 4,
-          paddingBottom: paddingBottom + 14,
-          experimental_backgroundImage: `linear-gradient(to bottom, ${screenColor} 0%, ${themeColorWithAlpha(screenColor, 0.84)} 54%, transparent 100%)`,
+          paddingBottom: paddingBottom + 6,
+          backgroundColor: colors["--color-screen"],
+          borderBottomWidth: 1,
+          borderBottomColor: colors["--color-header-border"],
         }}
       >
-        <View pointerEvents="box-none" className="flex-row items-center gap-2.5 px-4">
+        <View pointerEvents="box-none" className="flex-row items-center gap-1 px-1">
           {props.onBack || props.leading ? (
             <View
               collapsable={false}
               className="size-[48px] flex-row items-center justify-center overflow-hidden rounded-full"
-              style={pillStyle}
             >
               {props.onBack ? (
                 <IconButton
                   accessibilityLabel={gt`Navigate up`}
-                  icon="arrow.left"
+                  icon="chevron.left"
                   iconScale={0.88}
                   tintColorClassName="accent-header-foreground"
                   onPress={props.onBack}
@@ -111,8 +100,7 @@ export function AndroidScreenHeader(props: {
 
           <View
             collapsable={false}
-            className="h-[48px] min-w-0 flex-1 justify-center overflow-hidden rounded-full px-4"
-            style={pillStyle}
+            className="h-[48px] min-w-0 flex-1 justify-center overflow-hidden px-1"
           >
             {props.titleContent ? (
               props.titleContent
@@ -120,7 +108,7 @@ export function AndroidScreenHeader(props: {
               <>
                 <AppText
                   numberOfLines={1}
-                  className="text-[14px] font-t3-semibold leading-[18px] text-header-foreground"
+                  className="text-[16px] font-t3-semibold leading-[21px] text-header-foreground"
                 >
                   {props.title}
                 </AppText>
@@ -144,7 +132,6 @@ export function AndroidScreenHeader(props: {
             <View
               collapsable={false}
               className="h-[48px] flex-row items-center overflow-hidden rounded-full px-1"
-              style={pillStyle}
             >
               {visibleActions.map((action) =>
                 action.loading ? (

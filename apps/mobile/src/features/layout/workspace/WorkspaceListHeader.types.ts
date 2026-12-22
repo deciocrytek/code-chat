@@ -18,6 +18,8 @@ export interface WorkspaceListHeaderProps {
   };
   /** iOS: a settings button. Android reaches Settings from the workspace navigation. */
   readonly onOpenSettings?: () => void;
+  /** Android Home: starts a new project-scoped chat from the header bar. */
+  readonly onNewChat?: () => void;
   /**
    * Set when the list is the workspace's sidebar column, which draws its own bar on iOS. Without
    * it the iOS workspace root's toolbar draws the list's bar and search.

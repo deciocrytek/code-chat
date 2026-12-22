@@ -266,7 +266,7 @@ vi.mock("react-native-reanimated", () => {
   };
   return {
     default: { View: ({ children }: { children?: ReactNode }) => children },
-    Easing: { out: () => () => 0, cubic: () => 0 },
+    Easing: { bezierFn: () => (t: number) => t, out: () => () => 0, cubic: () => 0 },
     FadeIn: transition,
     FadeInDown: transition,
     FadeInUp: transition,
@@ -279,6 +279,9 @@ vi.mock("react-native-reanimated", () => {
     withTiming: (value: unknown) => value,
   };
 });
+vi.mock("react-native-worklets", () => ({
+  scheduleOnUI: () => undefined,
+}));
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0 }),
 }));

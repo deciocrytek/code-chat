@@ -10,6 +10,7 @@ import {
   projectStackPresentation,
   projectWorkspaceStack,
   partitionStackPresentations,
+  reconcileStackCards,
   reconcileStackScreens,
   type CollapsedSplitColumn,
 } from "./workspace-stack-projection";
@@ -285,5 +286,44 @@ describe("v5 stack handoff", () => {
         (route) => route.name === "Settings",
       ),
     ).toEqual([[home, thread], [settings, legal], [secondModal]]);
+  });
+});
+
+describe("Android stack cards", () => {
+  const open = (routes: readonly { key: string }[]) => reconcileStackCards([], routes)!;
+  const summary = (cards: ReturnType<typeof reconcileStackCards<{ key: string }>>) =>
+    cards?.map(
+      ({ id, attached, dismissed }) => `${id}${attached ? "" : "-"}${dismissed ? "!" : ""}`,
+    );
+
+  it("keeps a popped card mounted and never pops one a gesture already took", () => {
+    const cards = open([home, thread, files]);
+    expect(summary(reconcileStackCards(cards, [home, thread]))).toEqual([
+      "home",
+      "thread",
+      "files-",
+    ]);
+    const swiped = cards.map((card) => (card.id === "files" ? { ...card, dismissed: true } : card));
+    expect(summary(reconcileStackCards(swiped, [home, thread]))).toEqual([
+      "home",
+      "thread",
+      "files!",
+    ]);
+  });
+
+  it("gives a route that moved, or came back while leaving, a card of its own", () => {
+    const cards = open([home, thread, files]);
+    expect(summary(reconcileStackCards(cards, [home, files]))).toEqual([
+      "home",
+      "thread-",
+      "files-",
+      "files#1",
+    ]);
+    const swiped = cards.map((card) => (card.id === "files" ? { ...card, dismissed: true } : card));
+    expect(summary(reconcileStackCards(swiped, [home, thread, files]))?.at(-1)).toBe("files#1");
+  });
+
+  it("rebuilds when the root changes, since the native stack can't pop its root", () => {
+    expect(reconcileStackCards(open([home, thread]), [thread])).toBeUndefined();
   });
 });

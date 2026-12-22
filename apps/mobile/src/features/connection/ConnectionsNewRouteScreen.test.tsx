@@ -23,10 +23,20 @@ const { Children, harness } = vi.hoisted(() => ({
 
 vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
+  Platform: { OS: "ios" },
   View: Children,
   Pressable: Children,
   Linking: { openSettings: vi.fn() },
   StyleSheet: { absoluteFill: {} },
+}));
+vi.mock("react-native-reanimated", () => ({
+  default: { View: Children },
+  ReduceMotion: { System: "system" },
+  useAnimatedStyle: () => ({}),
+  useSharedValue: (initial: unknown) => ({ value: initial, set: () => undefined }),
+  withSequence: (...values: unknown[]) => values.at(-1),
+  withSpring: (value: unknown) => value,
+  withTiming: (value: unknown) => value,
 }));
 vi.mock("react-native-svg", () => ({
   default: Children,

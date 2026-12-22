@@ -3,13 +3,15 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Soft back pill for Material You themed icons -->
-    <path
-        android:fillColor="#66000000"
-        android:pathData="M41.5,31 H50.5 A13.5,13.5 0 0,1 64,44.5 A13.5,13.5 0 0,1 50.5,58 H41.5 A13.5,13.5 0 0,1 28,44.5 A13.5,13.5 0 0,1 41.5,31 Z" />
-    <!-- Solid front pill with prompt chevron cutout -->
-    <path
-        android:fillColor="#FF000000"
-        android:fillType="evenOdd"
-        android:pathData="M57.5,48 H65.5 A14.5,14.5 0 0,1 80,62.5 A14.5,14.5 0 0,1 65.5,77 H57.5 A14.5,14.5 0 0,1 43,62.5 A14.5,14.5 0 0,1 57.5,48 Z M57.4,56.1 C56.6,56.8 56.6,58.1 57.4,58.8 L62.3,62.5 L57.4,66.2 C56.6,66.9 56.6,68.2 57.4,68.9 C58.1,69.6 59.3,69.6 60.1,68.9 L67.1,63.8 C67.9,63.2 67.9,61.8 67.1,61.2 L60.1,56.1 C59.3,55.4 58.1,55.4 57.4,56.1 Z" />
+    <!-- Comment Bubble monochrome mark for Material You themed icons -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.87"
+        android:scaleY="0.87">
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M46,32 H62 C71.9,32 78,38.1 78,48 V60 C78,69.9 71.9,76 62,76 H34 C31.8,76 30,74.2 30,72 V48 C30,38.1 36.1,32 46,32 Z M48.58,42.5 L40.58,63.5 A2.8,2.8 0 0,0 45.82,65.5 L53.82,44.5 A2.8,2.8 0 0,0 48.58,42.5 Z M62.18,42.5 L54.18,63.5 A2.8,2.8 0 0,0 59.42,65.5 L67.42,44.5 A2.8,2.8 0 0,0 62.18,42.5 Z" />
+    </group>
 </vector>

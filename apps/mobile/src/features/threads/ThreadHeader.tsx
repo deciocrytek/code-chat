@@ -26,6 +26,8 @@ import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { useThreadListNow } from "./use-thread-list-now";
 import { useAtomCommand } from "../../state/use-atom-command";
 
+import { ProjectFavicon } from "../../components/ProjectFavicon";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 import {
@@ -43,6 +45,7 @@ import {
 export function ThreadHeader(props: {
   readonly thread?: EnvironmentThreadShell;
   readonly title: string;
+  readonly project?: EnvironmentProject | null;
   readonly subtitle: string;
   readonly subtitleAccent?: boolean;
   readonly gitControls: ThreadGitControlsProps;
@@ -158,6 +161,18 @@ export function ThreadHeader(props: {
   const bar = (
     <AppBar
       title={props.title}
+      titleAvatar={
+        props.project ? (
+          <ProjectFavicon
+            environmentId={environmentId}
+            projectTitle={props.project.title}
+            faviconPath={props.project.faviconPath}
+            projectIcon={props.project.projectIcon}
+            workspaceRoot={props.project.workspaceRoot}
+            size={38}
+          />
+        ) : null
+      }
       titleMenu={{ items: titleMenu, paneWidth: panes.contentPaneWidth }}
       subtitle={props.subtitle}
       subtitleAccent={props.subtitleAccent}

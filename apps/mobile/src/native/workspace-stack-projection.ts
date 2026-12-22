@@ -176,3 +176,42 @@ export function isPresentedRoute(options: { readonly presentation?: string } | u
   const presentation = options?.presentation;
   return presentation !== undefined && presentation !== "card";
 }
+
+/** One native card of the Android stack. A route gets a new card when its old one can't be reused. */
+export interface StackCard<T extends { readonly key: string }> {
+  readonly id: string;
+  readonly route: T;
+  /** On the native stack. A detached card stays mounted until it has left the screen. */
+  readonly attached: boolean;
+  /** A back gesture already took it off the native stack; it is still leaving the screen. */
+  readonly dismissed: boolean;
+}
+
+/**
+ * The cards for `routes`, or undefined when the root changed and the whole stack must be rebuilt.
+ * The native stack only pushes and pops at its top, so cards above the first difference leave and
+ * routes above it get new ones, even a route that only moved.
+ */
+export function reconcileStackCards<T extends { readonly key: string }>(
+  previous: readonly StackCard<T>[],
+  routes: readonly T[],
+): StackCard<T>[] | undefined {
+  const live = previous.filter((card) => card.attached && !card.dismissed);
+  let shared = 0;
+  while (shared < live.length && live[shared]!.route.key === routes[shared]?.key) shared += 1;
+  if (shared === 0 && live.length > 0) return undefined;
+  const kept = new Map(live.slice(0, shared).map((card, index) => [card.id, routes[index]!]));
+  const cards = previous.map((card): StackCard<T> => {
+    const route = kept.get(card.id);
+    if (route) return card.route === route ? card : { ...card, route };
+    return card.attached && !card.dismissed ? { ...card, attached: false } : card;
+  });
+  const used = new Set(cards.map((card) => card.id));
+  for (const route of routes.slice(shared)) {
+    let id = route.key;
+    for (let copy = 1; used.has(id); copy += 1) id = `${route.key}#${copy}`;
+    used.add(id);
+    cards.push({ id, route, attached: true, dismissed: false });
+  }
+  return cards;
+}

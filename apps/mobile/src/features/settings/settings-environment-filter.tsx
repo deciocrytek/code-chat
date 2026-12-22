@@ -12,6 +12,8 @@ import {
   type SetStateAction,
 } from "react";
 
+import { Platform } from "react-native";
+import { useProjectRank } from "../home/projects-in-sidebar-order";
 import type { MessageResolver } from "../../i18n/messages";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
 import { useProjects } from "../../state/entities";
@@ -134,7 +136,15 @@ export function useSettingsEnvironmentFilter() {
   const groupingMode = groupingSettings.sidebarProjectGroupingMode;
   const messages = useMessages();
   const locale = useLocale();
-  const projectGroups = settingsProjectGroups(projects, groupingMode, messages, locale);
+  const groups = settingsProjectGroups(projects, groupingMode, messages, locale);
+  const rank = useProjectRank();
+  const projectGroups = useMemo(
+    () =>
+      Platform.OS === "android"
+        ? [...groups].sort((left, right) => rank(left.representative) - rank(right.representative))
+        : groups,
+    [groups, rank],
+  );
   const availableTargets = connectedSettingsTargets(environments);
   const selectedTargets = useMemo(
     () =>

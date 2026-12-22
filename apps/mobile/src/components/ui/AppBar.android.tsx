@@ -128,6 +128,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
   if (inWorkspace) {
     const menu = props.menus?.[0];
     const icon = typeof menu?.icon === "string" ? menu.icon : menu?.icon.android;
+    const composeAction = actions?.find((action) => !action.overflowOnly && !action.disabled);
     return (
       <WorkspaceAppBar
         title={props.title}
@@ -150,6 +151,14 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
                 customized: icon?.endsWith(".fill") === true,
                 actions: menuActionsFromAppBarItems(menu.items),
                 onSelect: (id) => selectMenuItem(menu.items, id),
+              }
+            : undefined
+        }
+        compose={
+          composeAction
+            ? {
+                accessibilityLabel: composeAction.accessibilityLabel,
+                onPress: composeAction.onPress,
               }
             : undefined
         }
@@ -176,59 +185,30 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
           numberOfLines={1}
           className={
             inFloatingHeader
-              ? "shrink text-[14px] font-t3-semibold leading-[18px] text-header-foreground"
+              ? "shrink text-[16px] font-t3-semibold leading-[21px] text-header-foreground"
               : "shrink font-t3-medium text-header-foreground"
           }
         >
           {props.title}
         </AppText>
-        {inFloatingHeader ? null : (
-          <SymbolView name="chevron.down" size={12} tintColorClassName="accent-icon-muted" />
-        )}
+        <SymbolView name="chevron.down" size={12} tintColorClassName="accent-icon-muted" />
       </View>
       {props.subtitle ? (
-        inFloatingHeader && props.subtitle.includes(" · ") ? (
-          <View className="flex-row items-center gap-1.5">
-            <View className="min-w-0 shrink flex-row items-center gap-1">
-              <SymbolView name="folder" size={11} tintColorClassName="accent-foreground-muted" />
-              <AppText
-                numberOfLines={1}
-                className="shrink text-[12px] leading-[15px] text-foreground-muted"
-              >
-                {props.subtitle.split(" · ")[0]}
-              </AppText>
-            </View>
-            <View className="min-w-0 shrink flex-row items-center gap-1">
-              <View className="size-[6px] rounded-full" style={{ backgroundColor: "#22c55e" }} />
-              <AppText
-                numberOfLines={1}
-                className={
-                  props.subtitleAccent
-                    ? "shrink text-[12px] leading-[15px] text-primary-text"
-                    : "shrink text-[12px] leading-[15px] text-foreground-muted"
-                }
-              >
-                {props.subtitle.split(" · ").slice(1).join(" · ")}
-              </AppText>
-            </View>
-          </View>
-        ) : (
-          <AppText
-            textRole={inFloatingHeader ? undefined : "label"}
-            numberOfLines={1}
-            className={
-              inFloatingHeader
-                ? props.subtitleAccent
-                  ? "text-[12px] leading-[15px] text-primary-text"
-                  : "text-[12px] leading-[15px] text-foreground-muted"
-                : props.subtitleAccent
-                  ? "text-primary-text"
-                  : "text-foreground-muted"
-            }
-          >
-            {props.subtitle}
-          </AppText>
-        )
+        <AppText
+          textRole={inFloatingHeader ? undefined : "label"}
+          numberOfLines={1}
+          className={
+            inFloatingHeader
+              ? props.subtitleAccent
+                ? "text-[12px] leading-[15px] text-primary-text"
+                : "text-[12px] leading-[15px] text-foreground-muted"
+              : props.subtitleAccent
+                ? "text-primary-text"
+                : "text-foreground-muted"
+          }
+        >
+          {props.subtitle}
+        </AppText>
       ) : null}
     </AndroidAnchoredMenu>
   ) : (
@@ -300,7 +280,16 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
   const header = (
     <AndroidScreenHeader
       title={props.title}
-      titleContent={titleContent}
+      titleContent={
+        inFloatingHeader && props.titleAvatar && titleContent ? (
+          <View className="min-w-0 flex-row items-center gap-2.5">
+            {props.titleAvatar}
+            <View className="min-w-0 flex-1">{titleContent}</View>
+          </View>
+        ) : (
+          titleContent
+        )
+      }
       subtitle={props.subtitle}
       subtitleAccent={props.subtitleAccent}
       floating={inFloatingHeader && !props.sheet && !props.embedded}

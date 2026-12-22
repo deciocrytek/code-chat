@@ -4,6 +4,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { Menu } from "../../components/ui/Menu";
 import type { MenuAction } from "@react-native-menu/menu";
 import * as Haptics from "expo-haptics";
+import { touchFeedback } from "../../lib/touchFeedback";
 import {
   createContext,
   use,
@@ -485,6 +486,7 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
     (armed: boolean) => {
       if (mountedRef.current && contentRef.current === content && armed) {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        touchFeedback("threshold");
       }
     },
     [content],

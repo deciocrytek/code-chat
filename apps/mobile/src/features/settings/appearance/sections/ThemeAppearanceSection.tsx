@@ -9,6 +9,7 @@ import { mixThemePreviewBase, THEME_PREVIEW_RENDER_SPECS } from "@t3tools/shared
 import { SymbolView } from "../../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../../components/ui/AppText";
 import {
+  DEFAULT_MOBILE_THEME_ID,
   getMobileThemePreviewColors,
   MOBILE_THEME_OPTIONS,
   type MobileThemeAppearance,
@@ -45,6 +46,12 @@ const APPEARANCE_MODES: ReadonlyArray<{
   { id: "dark", label: msg({ context: "dark appearance" })`Dark` },
 ];
 
+// Code Chat's default theme is black and white, unlike the shared T3 Code preview.
+const MONOCHROME_PREVIEW_COLORS = {
+  light: { canvas: "#ffffff", accent: "#e6e6eb", messageAction: "#1c1c1e" },
+  dark: { canvas: "#000000", accent: "#34343b", messageAction: "#f7f7f9" },
+};
+
 const previewPercentage = (value: number) => `${value * 100}%`;
 
 const PreviewOrb = memo(function PreviewOrb(props: {
@@ -60,7 +67,9 @@ const PreviewOrb = memo(function PreviewOrb(props: {
   const colors =
     props.themeId === "material-you" && palette
       ? { canvas: palette.surface, accent: palette.primary, messageAction: palette.tertiary }
-      : getMobileThemePreviewColors(props.themeId, props.appearance);
+      : props.themeId === DEFAULT_MOBILE_THEME_ID
+        ? MONOCHROME_PREVIEW_COLORS[props.appearance]
+        : getMobileThemePreviewColors(props.themeId, props.appearance);
   const spec = THEME_PREVIEW_RENDER_SPECS[props.appearance];
   const accentRadius = Math.hypot(
     Math.max(spec.accent.center[0], 1 - spec.accent.center[0]),

@@ -7,6 +7,9 @@ import IconAlignLeft from "@tabler/icons-react-native/IconAlignLeft";
 import IconAlertCircle from "@tabler/icons-react-native/IconAlertCircle";
 import IconAlertCircleFilled from "@tabler/icons-react-native/IconAlertCircleFilled";
 import IconHelpCircleFilled from "@tabler/icons-react-native/IconHelpCircleFilled";
+import IconGauge from "@tabler/icons-react-native/IconGauge";
+import IconListCheck from "@tabler/icons-react-native/IconListCheck";
+import IconShieldCheck from "@tabler/icons-react-native/IconShieldCheck";
 import IconShieldExclamation from "@tabler/icons-react-native/IconShieldExclamation";
 import IconUserFilled from "@tabler/icons-react-native/IconUserFilled";
 import IconAlertTriangle from "@tabler/icons-react-native/IconAlertTriangle";
@@ -313,6 +316,9 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "questionmark.circle.fill": IconHelpCircleFilled,
   "exclamationmark.shield": IconShieldQuestion,
   "exclamationmark.shield.fill": IconShieldExclamation,
+  "checkmark.shield": IconShieldCheck,
+  "gauge.with.dots.needle.50percent": IconGauge,
+  checklist: IconListCheck,
   "bubble.left.and.bubble.right": IconMessage,
   "bubble.left": IconMessage,
   "plus.bubble": IconMessagePlus,

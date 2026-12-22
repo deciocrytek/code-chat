@@ -74,6 +74,7 @@ import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { usePreparedConnection } from "../../state/session";
 import { buildModelOptions } from "../../lib/modelOptions";
 import { withImplicitFastModeSelection } from "../../lib/providerOptions";
+import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
 import { useProjects, useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { usePaginatedBranches } from "../../state/queries";
@@ -744,16 +745,14 @@ function TaskForm({
   const tasks = useEnvironmentQuery(
     serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
   );
-  // Pinned first. The chosen project stays listed after it is archived.
-  const projects = useProjects()
-    .filter(
-      (project) =>
-        project.environmentId === environmentId &&
-        (project.archivedAt == null ||
-          project.id === draft.projectId ||
-          project.id === draft.task?.projectId),
-    )
-    .sort((left, right) => Number(right.pinnedAt != null) - Number(left.pinnedAt != null));
+  // The chosen project stays listed after it is archived.
+  const projects = useProjectsInSidebarOrder(useProjects()).filter(
+    (project) =>
+      project.environmentId === environmentId &&
+      (project.archivedAt == null ||
+        project.id === draft.projectId ||
+        project.id === draft.task?.projectId),
+  );
   const automaticBaseRef = draft.workspace === "worktree" && !trimAsciiWhitespace(draft.baseRef);
   const automaticBaseRefCwd = automaticBaseRef
     ? (projects.find((project) => project.id === draft.projectId)?.workspaceRoot ?? null)

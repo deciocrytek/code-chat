@@ -1,3 +1,7 @@
+import { InboxPreview } from "./InboxPreview";
+import { relativeTime } from "../../lib/time";
+import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
+import { inboxLayout } from "./thread-row-layout";
 import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
@@ -2272,7 +2276,112 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     </View>
   ) : null;
 
-  const cardContent = (
+  const inbox = !props.outline && rowLayout === inboxLayout;
+  const cardContent = inbox ? (
+    <View className="min-h-[52px] flex-row items-center gap-3">
+      {replacesProjectIcon ? (
+        selectionCheckbox
+      ) : props.project?.isScratch ? (
+        <View className="size-[44px] items-center justify-center rounded-[14px] bg-subtle">
+          <SymbolView
+            name="bubble.left"
+            size={20}
+            tintColorClassName="accent-foreground-muted"
+            type="monochrome"
+          />
+        </View>
+      ) : props.project ? (
+        <ProjectFavicon
+          environmentId={thread.environmentId}
+          faviconPath={props.project.faviconPath}
+          projectIcon={props.project.projectIcon}
+          projectTitle={props.project.title}
+          workspaceRoot={props.project.workspaceRoot}
+          fallbackProjects={projectIconFallbacks}
+          size={44}
+        />
+      ) : null}
+      <View className="min-w-0 flex-1 gap-1">
+        <View className="flex-row items-center gap-2">
+          <Text
+            className={cn(
+              "min-w-0 flex-1 text-base font-t3-semibold",
+              selected
+                ? selectedThreadRowColors.foregroundClassName
+                : rowAppearance.foregroundClassName,
+            )}
+            numberOfLines={1}
+          >
+            {thread.title}
+          </Text>
+          {isUnread && !pendingSync && !showsWoke ? (
+            <>
+              <Text className="text-xs text-primary">
+                {relativeTime(
+                  resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
+                  undefined,
+                  m,
+                )}
+              </Text>
+              <View className="size-2 rounded-full bg-primary" />
+            </>
+          ) : (
+            (statusNode ?? (
+              <Text className={cn("text-xs", rowItemContent.tone.time)}>{timeLabel}</Text>
+            ))
+          )}
+        </View>
+        {props.searchMatch ? (
+          <ThreadSearchMatchExcerpt
+            sidebar={sidebarPane}
+            match={props.searchMatch}
+            query={props.searchQuery ?? ""}
+            selected={selected}
+          />
+        ) : (
+          <View className="flex-row items-center gap-2">
+            <Text
+              numberOfLines={1}
+              className={cn(
+                "min-w-0 flex-1 text-sm",
+                showsError ? "text-danger-foreground" : rowItemContent.tone.text,
+              )}
+            >
+              {showsError ? (
+                thread.runtime?.lastError
+              ) : (
+                <InboxPreview
+                  thread={thread}
+                  fallback={[
+                    props.project?.title,
+                    providerInstance?.displayName ?? props.environmentLabel,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                />
+              )}
+            </Text>
+            {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
+            {pinnedRow ? (
+              <SymbolView name="pin" size={14} tintColorClassName={rowItemContent.tone.icon} />
+            ) : null}
+            {hostPressure ? (
+              <ThreadHostPressureIcon
+                note={hostPressure}
+                tintColorClassName="accent-warning-foreground"
+              />
+            ) : null}
+            {threadRowItemNode(
+              { id: "pullRequest", form: null, key: "pullRequest" },
+              rowItemContent,
+              m,
+            )}
+            {threadRowItemNode({ id: "agents", form: null, key: "agents" }, rowItemContent, m)}
+          </View>
+        )}
+      </View>
+    </View>
+  ) : (
     <ThreadRowLines
       content={rowItemContent}
       layout={props.outline?.differences.layout ?? rowLayout}

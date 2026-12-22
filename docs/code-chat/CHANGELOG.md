@@ -2,6 +2,177 @@
 
 All notable changes to the personal Android **Code Chat** fork (`com.decio.codechat`) on top of upstream `pingdotgg/t3code`.
 
+## [2.6.34] - 2026-12-22
+
+### Changed
+
+- **Black and white everywhere.** Buttons, links, switches, your message bubbles, filters, unread dots, voice messages and the Read Aloud highlight now use the tab switcher's near-black and near-white instead of blue. Dark mode flips them, so your bubbles are white with black text.
+- Color is kept for meaning: red for errors, amber for chats waiting on you, green for done or connected. Project and provider icons, code and charts keep their colors.
+
+## [2.6.33] - 2026-12-22
+
+### Fixed
+
+- Switching tabs in the first seconds after opening the app no longer stutters. The app now waits for the tab animation before it builds a page you have not opened yet, and skips pages you tap straight past.
+
+## [2.6.32] - 2026-12-22
+
+### Fixed
+
+- On Android, the “Start a new chat” bar now appears with the chat list when you switch back to Chats.
+
+## [2.6.31] - 2026-12-22
+
+### Fixed
+
+- On Android phones, tapping a tab just after launch shows the new page title and layout while its data loads. The previous page no longer stays on screen under the new tab highlight during reconnection.
+- The app prepares hidden headers and Settings one at a time when idle. Issues, Pull requests and Usage wait for the first visit to request their data.
+
+## [2.6.30] - 2026-12-22
+
+### Fixed
+
+- **Switching tabs no longer skips.** The page and its header change the moment you tap, together with the pill, instead of a moment later.
+- The pill no longer freezes partway through its slide.
+- The header no longer shows two search icons for a frame when you leave Settings.
+- Settings opens right away the first time too. PRs and Usage still load on their first visit after the app starts.
+
+## [2.6.29] - 2026-12-21
+
+### Changed
+
+- **New tab switcher, copied from Feedii.** A floating capsule where the open tab is a dark pill with its name.
+- **Chats use the whole screen.** The tab switcher is gone inside a chat, so the message box sits at the bottom. Pages opened from Settings are full screen too.
+- **Search is an icon** in the Home header that opens the search bar.
+- **All, Unread and Pinned scroll away** with the chat list and come back at the top.
+
+### Fixed
+
+- Switching tabs is quick and steady. The highlight moves on the tap, Settings is a tab like the others instead of a page sliding in with its own bar, and nothing resizes on the way.
+- Closing search after typing no longer moves the keyboard to the message box.
+
+## [2.6.28] - 2026-12-21
+
+### Changed
+
+- **Back swipes now play the animation Android Settings uses.** The chat and the inbox shrink together, the chat slides toward the edge and follows your finger up and down, corners match the phone's own, and letting go finishes the way Settings does.
+
+### Fixed
+
+- Messages show as soon as a chat is ready again. The fade added in 2.6.27 held them back for a moment.
+
+## [2.6.27] - 2026-12-21
+
+### Added & Changed
+
+- **Back swipes preview where you are going.** Swiping back out of a chat lifts it off as a rounded card over your inbox, following your thumb. Let go early and it settles back. Swiping back from the inbox shows Android's own home screen preview. Search, selection mode and an open keyboard still close first.
+- **Real bottom sheets** for the model, reasoning effort, permissions and project pickers. They follow your finger when you drag them and slide away when they close.
+- Messages fade in when a chat opens instead of appearing in one frame.
+- A light system tick when a long press opens a menu and when a swipe action takes hold. Everything else stays silent.
+
+Pressing a chat in the list keeps its bounce.
+
+## [2.6.26] - 2026-12-21
+
+- Android chat project pickers and filters show recently opened or messaged projects first.
+- Read Aloud tries the system default voice if Android cannot list available voices.
+
+## [2.6.25] - 2026-12-20
+
+### Changed
+
+- Home now says **Start a new chat** and keeps the project and model pickers above the same effort, Plan, permissions and usage controls available in chat. The first message uses the selected settings.
+
+## [2.6.24] - 2026-12-20
+
+### Added & Changed
+
+- Restored the open, borderless full-width Android bottom tab switcher with a soft active tab pill indicator matching the screen background.
+- Added an expandable **Chat without a project** quick-chat prompt bar directly above the Home tab bar (with optional project picker, model picker, voice dictation, attachments, and one-tap send).
+- Moved the **New chat in a project** compose button to the top-right Home header beside the filter icon, and gave no-project chats a clean speech-bubble avatar in the inbox list.
+
+## [2.6.23] - 2026-12-19
+
+### Changed
+
+- Added a whisper-soft 1dp gray hairline outline around the floating bottom navigation pill (no drop shadow).
+
+## [2.6.22] - 2026-12-19
+
+### Changed
+
+- Matched the floating bottom navigation pill background color to the screen background so it blends seamlessly while contouring the icons with no shadow or outline.
+
+## [2.6.21] - 2026-12-19
+
+### Changed
+
+- Removed the drop shadow and border outline from the floating bottom navigation pill for a clean flat pill surface.
+
+## [2.6.20] - 2026-12-19
+
+### Changed
+
+- Replaced the solid full-width bottom navigation strip on Android with a compact centered floating pill that contours the navigation icons, with subtle border and elevation in light and dark themes.
+- Updated the Android home screen header title from **Chats** to **T3 Code**.
+
+## [2.6.19] - 2026-12-19
+
+### Changed
+
+- Separated the reasoning effort control from the model picker pill in the Android composer, with a dedicated **Reasoning effort** bottom sheet and 4-bar effort meter.
+- Redesigned the Android **Choose a model** picker as a bottom sheet matching the Inbox mockup (search bar, horizontal provider filter chips, Favorites and More models sections, blue active highlight, and star toggles).
+- Added a dedicated **Permissions** shield button and bottom sheet matching the Inbox mockup (`Supervised`, `Auto-accept edits`, `Auto`, `Full access`) with live descriptions and selection state.
+
+### Fixed
+
+- Prevented starting a scroll on the main chat list from triggering the row press/long-press shrink animation (`RowPressable` Android press delay).
+- Eliminated white corner clipping around rounded project icons in dark mode (seamless full-bleed obsidian `project-icon.png` and rounded Android clipping in `ProjectFavicon`).
+
+## [2.6.18] - 2026-12-19
+
+### Changed
+
+- Redesigned the Android chat list and sidebar with search, All, Unread and Pinned filters, larger project icons and conversation previews. Custom row layouts still work.
+- Added blue outgoing and soft gray incoming message bubbles, a compact header and a model switcher that stays visible while writing. You can toggle Plan for supported models and open permissions from the composer.
+
+## [2.6.17] - 2026-12-17
+
+### Changed
+
+- Reduced the Comment Bubble launcher mark by 13% so it has more room inside the icon.
+
+## [2.6.16] - 2026-12-15
+
+### Changed
+
+- **App & notification icon** (`assets/code-chat/`, `withCodeChatPersonalBuild.cjs`, `agent_activity_mark.xml`): Replaced the Swiss Dialogue launcher and notification icons with the monochrome **Comment Bubble** icon (white corner-tailed speech bubble with `//` code-comment cutouts over a dark obsidian gradient).
+
+## [2.6.15] - 2026-12-15
+
+### Changed
+
+- **Native send animation** (`T3SendGhost.kt`, `sendMotion.ts`, `SentBubbleShell.tsx`): The pill that flies from the composer into the new chat bubble is now drawn and animated by Android itself instead of React Native. Sending no longer re-renders every message bubble in the conversation, and no animation frame waits on JavaScript or a React Native layout pass.
+- **Smoother keyboard opening in chats** (`AndroidThreadTabBar.android.tsx`, `ThreadDetailScreen.tsx`): The keyboard now slides over the bottom tab bar instead of the bar disappearing and the screen reflowing the moment the keyboard starts to open (and reappearing the moment it starts to close). The composer lands in the same spot as before.
+
+### Fixed
+
+- **Settings tab animation** (`T3WorkspaceNavigationModule.kt`): Selecting Settings in the bottom tab bar now slides the highlight over like the other tabs do, instead of jumping straight to it.
+
+## [2.6.14] - 2026-12-15
+
+### Changed
+
+- **Synced with latest upstream T3 Code (`be450a88`, 391 new upstream commits, T3 Code 2.6.2 base)**:
+  - Keep typing and editing in the composer while voice dictation is running.
+  - Hold the camera shutter button to record and attach video with sound.
+  - Live voice recordings send and show playable audio players right away.
+  - Full-resolution pinch-to-zoom in the Android image viewer.
+  - Graceful fallback card in chat when an agent creates a Home Screen widget.
+  - Prompt suggestion polish on Android (accepting places the cursor at the end, and the last suggestion no longer reappears after sending).
+  - Underlined inline links in chat replies, readable provider account initials, remote Claude sign-in code prompt, fixed duplicate PR/issue badge opens, and broader file preview/syntax highlighting support.
+  - Preserved all Code Chat Android customizations (floating pills, fade backdrop, smooth send animation, local notifications & keep-alive service, Read Aloud audio focus, and T3 Connect config).
+
 ## [2.6.13] - 2026-12-15
 
 ### Fixed

@@ -463,6 +463,8 @@ const config: ExpoConfig = {
           extraProguardRules: [
             "-dontwarn kotlin.MustUseReturnValues",
             "-keep class * extends androidx.work.InputMerger { <init>(); }",
+            // MainActivity reads it by name, see withAndroidPredictiveBackCompat.
+            "-keepclassmembers class com.facebook.react.ReactActivity { *** mBackPressedCallback; }",
           ].join("\n"),
         },
         ios: {

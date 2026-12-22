@@ -19,7 +19,6 @@ import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   CommonActions,
@@ -503,17 +502,12 @@ export function NewTaskDraftScreen(props: {
 
     const preferences = appAtomRegistry.get(mobilePreferencesAtom);
     const saved = AsyncResult.isSuccess(preferences) ? preferences.value : undefined;
-    const selection = resolveDraftProjectSelection(
-      selectedProjectKey,
-      projects,
-      pickableProjectGroups(projectScopes),
-      {
-        incomingShareId: props.incomingShareId,
-        pickerClosed: initialPickerRef.current === "open" && isFocused,
-        useLastProject: saved?.useLastProjectForNewThreads,
-        lastProject: saved?.lastThreadProject,
-      },
-    );
+    const selection = resolveDraftProjectSelection(selectedProjectKey, projects, projectScopes, {
+      incomingShareId: props.incomingShareId,
+      pickerClosed: initialPickerRef.current === "open" && isFocused,
+      useLastProject: saved?.useLastProjectForNewThreads,
+      lastProject: saved?.lastThreadProject,
+    });
     if (selection.kind === "preserve") {
       initialPickerRef.current = null;
       return;

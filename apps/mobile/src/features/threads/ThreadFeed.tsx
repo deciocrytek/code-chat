@@ -1,4 +1,4 @@
-import { SentBubbleShell } from "./SendGhostOverlay";
+import { SentBubbleShell } from "./SentBubbleShell";
 import { useAndroidPressMotion } from "../../components/ui/androidPressMotion";
 import { useAtomValue } from "@effect/atom-react";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
@@ -145,6 +145,7 @@ import {
 import { CHAT_LIST_ANCHOR_OFFSET, resolveChatListAnchoredEndSpace } from "@t3tools/shared/chatList";
 import { imageMimeType } from "@t3tools/shared/image";
 import { videoMimeType } from "@t3tools/shared/video";
+import { ProviderIcon } from "../../components/ProviderIcon";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { textDirection } from "@t3tools/shared/textDirection";
 import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
@@ -209,7 +210,7 @@ import { MARKDOWN_IMAGE_MAX_WIDTH, resolveMarkdownImageDisplaySize } from "./mar
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { inlineFilePreviewKind, isPdfFile } from "../../lib/filePreview";
 import { ThreadInlineFilePreview } from "./ThreadInlineFilePreview";
-import { flattenThemeColor, themeColorWithContrast } from "../../lib/mobileTheme";
+import { flattenThemeColor, isDarkThemeColor } from "../../lib/mobileTheme";
 import { PresentationSource } from "../../components/ui/NativePresentation";
 import { NativeScrollViewMarker } from "../../native/NativeScrollViewMarker";
 import Animated, {
@@ -578,6 +579,27 @@ function UserMessageCopyButton(props: {
     >
       {button}
     </Menu>
+  );
+}
+
+function ReplyAvatar(props: {
+  readonly environmentId: EnvironmentId;
+  readonly projectedItem: OrchestrationV2ProjectedTurnItem;
+}) {
+  const { providerSession, run } = useV2ItemSupport({
+    environmentId: props.environmentId,
+    sourceThreadId: props.projectedItem.sourceThreadId,
+    sourceItemId: props.projectedItem.sourceItemId,
+  });
+  if (!providerSession) return null;
+  return (
+    <View
+      accessible
+      accessibilityLabel={run?.modelSelection.model ?? providerSession.driver}
+      className="mr-2 size-7 items-center justify-center rounded-full bg-subtle"
+    >
+      <ProviderIcon provider={providerSession.driver} size={20} />
+    </View>
   );
 }
 
@@ -1362,11 +1384,20 @@ function MessageAttachmentList(props: {
   );
 }
 
-function MessageAttachmentUnknown(props: { readonly name: string }) {
+function MessageAttachmentUnknown(props: {
+  readonly name: string;
+  readonly inUserBubble?: boolean;
+}) {
   return (
     <View className="flex-row items-center gap-2 py-1">
       <PierreEntryIcon path={props.name} kind="file" size={16} />
-      <Text className="min-w-0 flex-1 text-sm text-foreground" numberOfLines={1}>
+      <Text
+        className={cn(
+          "min-w-0 flex-1 text-sm",
+          props.inUserBubble ? "text-user-bubble-foreground" : "text-foreground",
+        )}
+        numberOfLines={1}
+      >
         {props.name}
       </Text>
     </View>
@@ -1778,7 +1809,7 @@ function useMarkdownStyles(): MarkdownStyleSets {
         color: markdownUserBodyColor,
         strongColor: markdownUserBodyColor,
         mutedColor: markdownUserBodyColor,
-        linkColor: themeColorWithContrast(markdownLinkColor, theme["--color-user-bubble"]),
+        linkColor: theme["--color-user-bubble-skill-foreground"],
         inlineCodeColor: markdownUserInlineCodeText,
         codeColor: markdownUserCodeText,
         codeBackgroundColor: markdownUserCodeBg,
@@ -1840,6 +1871,8 @@ function AgentMessageFoldHeader(props: {
     props.senderThreadId ? scopeThreadRef(props.environmentId, props.senderThreadId) : null,
   );
   const gt = useGT();
+  const bubbleMutedColor = useUniwindTheme()["--color-user-bubble-foreground-muted"];
+  const chevronTintColor = Platform.OS === "android" ? bubbleMutedColor : props.iconSubtleColor;
   const label = senderShell?.title.trim() || props.senderTitle?.trim() || gt`Agent`;
   return (
     <Pressable
@@ -1876,7 +1909,7 @@ function AgentMessageFoldHeader(props: {
         expanded={props.expanded}
         collapsedDirection="down"
         size={11}
-        tintColor={props.iconSubtleColor}
+        tintColor={chevronTintColor}
       />
     </Pressable>
   );
@@ -1943,6 +1976,8 @@ function ThreadAutomationMessageRow(props: {
   readonly onCancelPendingWorkRowCopy: () => void;
 }) {
   const gt = useGT();
+  const bubbleMutedColor = useUniwindTheme()["--color-user-bubble-foreground-muted"];
+  const chevronTintColor = Platform.OS === "android" ? bubbleMutedColor : props.iconSubtleColor;
   const navigation = useNavigation();
   const tasks = useEnvironmentQuery(
     props.scheduledTaskId
@@ -1955,7 +1990,11 @@ function ThreadAutomationMessageRow(props: {
   return (
     <View className="mb-2 items-end">
       <View
-        className={Platform.OS === "android" ? "min-w-0 rounded-[23px]" : "min-w-0 rounded-[20px]"}
+        className={
+          Platform.OS === "android"
+            ? "min-w-0 rounded-[21px] rounded-br-[6px]"
+            : "min-w-0 rounded-[20px]"
+        }
         style={{
           backgroundColor: props.bubbleColor,
           maxWidth: props.bubbleMaxWidth,
@@ -1993,7 +2032,7 @@ function ThreadAutomationMessageRow(props: {
             expanded={props.expanded}
             collapsedDirection="down"
             size={11}
-            tintColor={props.iconSubtleColor}
+            tintColor={chevronTintColor}
           />
         </Pressable>
         {props.expanded ? (
@@ -2759,7 +2798,9 @@ function renderFeedEntry(
               messageId={message.id}
               text={renderedText}
               className={
-                Platform.OS === "android" ? "min-w-0 rounded-[23px]" : "min-w-0 rounded-[20px]"
+                Platform.OS === "android"
+                  ? "min-w-0 rounded-[21px] rounded-br-[6px]"
+                  : "min-w-0 rounded-[20px]"
               }
               style={{
                 backgroundColor: voiceOnly ? undefined : userBubbleColor,
@@ -2837,7 +2878,11 @@ function renderFeedEntry(
                         onPlaybackStart={props.onPlaybackStart}
                       />
                     ) : (
-                      <MessageAttachmentUnknown key={attachment.id} name={attachment.name} />
+                      <MessageAttachmentUnknown
+                        key={attachment.id}
+                        name={attachment.name}
+                        inUserBubble
+                      />
                     ),
                   )}
                   {/* An empty container still takes a gap, which pads every attachment-free bubble. */}
@@ -2869,7 +2914,11 @@ function renderFeedEntry(
                             onPlaybackStart={props.onPlaybackStart}
                           />
                         ) : (
-                          <MessageAttachmentUnknown key={attachment.id} name={attachment.name} />
+                          <MessageAttachmentUnknown
+                            key={attachment.id}
+                            name={attachment.name}
+                            inUserBubble
+                          />
                         );
                       })}
                     </View>
@@ -2995,7 +3044,34 @@ function renderFeedEntry(
       return null;
     }
 
+    const inbox = Platform.OS === "android";
     const readAloudId = `${props.environmentId}:${props.threadId}:${message.id}`;
+    const avatar =
+      inbox && message.projectedItem && message.role === "assistant" ? (
+        <ReplyAvatar environmentId={props.environmentId} projectedItem={message.projectedItem} />
+      ) : null;
+    const replyBody =
+      renderedText.trim().length > 0 ? (
+        <MarkdownImageAvailableWidthContext
+          value={Math.max(1, props.markdownContentWidth - (inbox ? (hasWideBlock ? 28 : 64) : 0))}
+        >
+          <AssistantMarkdownContent
+            markdown={renderedText}
+            environmentId={props.environmentId}
+            citationSource={{ threadId: props.threadId, messageId: message.id }}
+            onCiteAssistantText={props.onCiteAssistantText}
+            markdownStyles={styles}
+            linkHandlers={props.markdownLinkHandlers}
+            reply={message.projectedItem}
+            onUseArtifactTemplate={props.onUseArtifactTemplate}
+            renderImage={props.renderMarkdownImage}
+            skills={props.skills}
+            readAloudId={readAloudId}
+            readAloudReadable={showAssistantMeta}
+          />
+        </MarkdownImageAvailableWidthContext>
+      ) : null;
+
     const speechButton =
       showAssistantMeta && (Platform.OS !== "android" || renderedText.trim()) ? (
         <ReadAloudButton
@@ -3011,31 +3087,28 @@ function renderFeedEntry(
         className={cn(
           showAssistantMeta && !(message.runId && props.failedRunIds.has(message.runId))
             ? Platform.OS === "android"
-              ? "mb-7 px-1"
+              ? "mb-4"
               : "mb-5 px-1"
             : "mb-1 px-1",
           hasWideBlock && "w-full",
         )}
         {...(enterAnimated ? { entering: replyEntrance } : {})}
       >
-        {renderedText.trim().length > 0 ? (
-          <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
-            <AssistantMarkdownContent
-              markdown={renderedText}
-              environmentId={props.environmentId}
-              citationSource={{ threadId: props.threadId, messageId: message.id }}
-              onCiteAssistantText={props.onCiteAssistantText}
-              markdownStyles={styles}
-              linkHandlers={props.markdownLinkHandlers}
-              reply={message.projectedItem}
-              onUseArtifactTemplate={props.onUseArtifactTemplate}
-              renderImage={props.renderMarkdownImage}
-              skills={props.skills}
-              readAloudId={readAloudId}
-              readAloudReadable={showAssistantMeta}
-            />
-          </MarkdownImageAvailableWidthContext>
-        ) : null}
+        {inbox && replyBody ? (
+          <View className="min-w-0 flex-row items-end">
+            {!hasWideBlock ? avatar : null}
+            <View
+              className={cn(
+                "min-w-0 rounded-[21px] rounded-bl-[6px] bg-subtle px-3.5 py-2.5",
+                hasWideBlock ? "w-full" : "shrink max-w-[90%]",
+              )}
+            >
+              {replyBody}
+            </View>
+          </View>
+        ) : (
+          replyBody
+        )}
         <MessageAttachmentList
           attachments={attachments}
           environmentId={props.environmentId}
@@ -3046,10 +3119,11 @@ function renderFeedEntry(
           <View
             className={
               Platform.OS === "android"
-                ? "mt-1 -ml-3 flex-row flex-wrap items-center"
+                ? "flex-row flex-wrap items-center"
                 : "mt-1 flex-row items-center gap-1"
             }
           >
+            {hasWideBlock || !replyBody ? avatar : null}
             <CopyTextButton
               accessibilityLabel={m(msg("Copy message"))}
               text={renderedText}
@@ -3076,11 +3150,9 @@ function renderFeedEntry(
               />
             ) : null}
             {Platform.OS !== "android" ? speechButton : null}
-            {Platform.OS !== "android" ? (
-              <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
-                {props.formatMessageTime(message.updatedAt)}
-              </Text>
-            ) : null}
+            <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary android:ml-2">
+              {props.formatMessageTime(message.updatedAt)}
+            </Text>
           </View>
         ) : null}
       </Animated.View>
@@ -3132,13 +3204,12 @@ type UserMessageContentProps = {
 };
 
 function FileQuotePreview({ record }: { readonly record: ReviewCommentContextRecord }) {
-  const { themeAppearance } = useAppearancePreferences();
+  const bubbleText = useUniwindTheme()["--color-user-bubble-foreground"];
+  const scheme = isDarkThemeColor(bubbleText) ? "light" : "dark";
   const { lines, code } = fileQuotePreview(record);
   const language = resolveHighlightLanguage({ path: record.filePath });
   const tokens =
-    code && language !== "text"
-      ? withTokenStarts(highlightCode(code, language, themeAppearance))
-      : null;
+    code && language !== "text" ? withTokenStarts(highlightCode(code, language, scheme)) : null;
   return (
     <View className="flex-row gap-3">
       <Text className="text-right font-mono text-xs text-user-bubble-foreground/55">

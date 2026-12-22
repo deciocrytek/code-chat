@@ -1,29 +1,39 @@
 package expo.modules.t3nativecontrols
 
 import android.content.Context
+import android.os.SystemClock
+import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -40,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,10 +69,15 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import com.facebook.react.uimanager.PointerEvents
+import com.facebook.react.uimanager.util.ReactFindViewUtil
+import com.facebook.react.views.view.ReactViewGroup
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -83,14 +99,19 @@ class T3WorkspaceNavigationModule : Module() {
         view.newThreadTitle = value
       }
       Prop("selectedTab") { view: T3WorkspaceNavigationView, value: String ->
-        view.selectedTab = value
+        view.confirmTab(value)
       }
       Prop("floating") { view: T3WorkspaceNavigationView, value: Boolean ->
         view.floating = value
-        view.clipToPadding = !value
-        view.clipChildren = !value
+        view.updateClipping()
       }
-      Prop("rail") { view: T3WorkspaceNavigationView, value: Boolean -> view.rail = value }
+      Prop("rail") { view: T3WorkspaceNavigationView, value: Boolean ->
+        view.rail = value
+        view.updateClipping()
+      }
+      Prop("switchesPanes") { view: T3WorkspaceNavigationView, value: Boolean ->
+        view.switchesPanes = value
+      }
       Prop("dark") { view: T3WorkspaceNavigationView, value: Boolean -> view.dark = value }
       Prop("textScale") { view: T3WorkspaceNavigationView, value: Float -> view.textScale = value }
       Prop("newEnabled") { view: T3WorkspaceNavigationView, value: Boolean ->
@@ -107,6 +128,9 @@ class T3WorkspaceNavigationModule : Module() {
       }
       Prop("containerColor") { view: T3WorkspaceNavigationView, value: Int ->
         view.containerColor = value
+      }
+      Prop("borderColor") { view: T3WorkspaceNavigationView, value: Int ->
+        view.borderColor = value
       }
       Prop("selectedColor") { view: T3WorkspaceNavigationView, value: Int ->
         view.selectedColor = value
@@ -144,6 +168,17 @@ class T3WorkspaceNavigationView(
   var expandedTabTitles by mutableStateOf(emptyMap<String, String>())
   var newThreadTitle by mutableStateOf("New thread")
   var selectedTab by mutableStateOf("threads")
+    private set
+  private var confirmedTab = "threads"
+  private var tappedTab: String? = null
+  private val dropTap = Runnable { revertTap() }
+  var switchesPanes = false
+  private var paneHost: ViewGroup? = null
+  // Older selections JavaScript still commits after a quick second tap must not reach the screen.
+  private val keepTappedPane = ViewTreeObserver.OnPreDrawListener {
+    tappedTab?.let(::showPane)
+    true
+  }
   var rail by mutableStateOf(false)
   var floating by mutableStateOf(false)
   var dark by mutableStateOf(false)
@@ -153,6 +188,7 @@ class T3WorkspaceNavigationView(
   var safeAreaBottom by mutableStateOf(0f)
   var headerHeight by mutableStateOf(56f)
   var containerColor by mutableStateOf(0)
+  var borderColor by mutableStateOf(0)
   var selectedColor by mutableStateOf(0)
   var indicatorColor by mutableStateOf(0)
   var unselectedColor by mutableStateOf(0)
@@ -181,7 +217,78 @@ class T3WorkspaceNavigationView(
     requestLayout()
   }
 
+  override fun onDetachedFromWindow() {
+    if (tappedTab != null) revertTap()
+    super.onDetachedFromWindow()
+  }
+
+  /**
+   * The highlight and the page move on the tap. Until JavaScript catches up, its older selections
+   * are ignored.
+   */
+  private fun tapTab(tab: String) {
+    endTap()
+    tappedTab = tab
+    selectedTab = tab
+    if (switchesPanes) {
+      paneHost = findPaneHost()
+      showPane(tab)
+      viewTreeObserver.addOnPreDrawListener(keepTappedPane)
+    }
+    postDelayed(dropTap, TAP_CONFIRM_MS)
+    onTabSelected(mapOf("tab" to tab))
+  }
+
+  private fun endTap() {
+    tappedTab = null
+    removeCallbacks(dropTap)
+    viewTreeObserver.removeOnPreDrawListener(keepTappedPane)
+  }
+
+  private fun revertTap() {
+    endTap()
+    selectedTab = confirmedTab
+    showPane(confirmedTab)
+  }
+
+  private fun findPaneHost(): ViewGroup? {
+    var ancestor = parent
+    while (ancestor is ViewGroup) {
+      (ReactFindViewUtil.findView(ancestor, PANES_ID) as? ViewGroup)?.let { return it }
+      ancestor = ancestor.parent
+    }
+    return null
+  }
+
+  /** Mirrors what `WorkspaceTabPanes.tsx` renders. A tab never visited has no pane yet. */
+  private fun showPane(tab: String) {
+    val host = paneHost ?: return
+    val panes = (0 until host.childCount).map(host::getChildAt)
+    val shown = panes.firstOrNull { it.paneId() == PANE_ID_PREFIX + tab } ?: return
+    for (pane in panes) {
+      pane.alpha = if (pane === shown) 1f else 0f
+      val touches = if (pane === shown) PointerEvents.AUTO else PointerEvents.NONE
+      if (pane is ReactViewGroup && pane.pointerEvents != touches) pane.pointerEvents = touches
+    }
+  }
+
+  private fun View.paneId() = getTag(com.facebook.react.R.id.view_tag_native_id) as? String
+
+  fun confirmTab(tab: String) {
+    confirmedTab = tab
+    if (tappedTab != null && tappedTab != tab) return
+    endTap()
+    selectedTab = tab
+  }
+
+  fun updateClipping() {
+    val clip = rail
+    clipToPadding = clip
+    clipChildren = clip
+  }
+
   init {
+    updateClipping()
     addView(
       ComposeView(context).apply {
         clipChildren = false
@@ -192,8 +299,10 @@ class T3WorkspaceNavigationView(
           MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
             if (rail) {
               rail()
-            } else {
+            } else if (floating) {
               tabSwitcher()
+            } else {
+              capsule()
             }
           }
         }
@@ -202,38 +311,125 @@ class T3WorkspaceNavigationView(
     )
   }
 
+  /** Feedii's floating capsule: icons, with the selected tab a dark pill carrying its name. */
+  @Composable
+  private fun capsule() {
+    val colors = if (dark) CapsuleColors.Dark else CapsuleColors.Light
+    val shape = RoundedCornerShape(31.dp)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+      Row(
+        Modifier
+          .padding(horizontal = 16.dp)
+          .padding(bottom = maxOf(safeAreaBottom.dp, 8.dp) + 6.dp)
+          .widthIn(max = 328.dp).fillMaxWidth().height(62.dp)
+          .shadow(16.dp, shape, ambientColor = Color(0x30000000), spotColor = Color(0x30000000))
+          .clip(shape).background(colors.container).border(1.dp, colors.edge, shape)
+          .padding(6.dp)
+          .selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        tabs.forEach { tab ->
+          key(tab) { capsuleTab(tab, colors, Modifier.weight(capsuleWeight(tab))) }
+        }
+      }
+    }
+  }
+
+  @Composable
+  private fun capsuleWeight(tab: String): Float {
+    val weight by animateFloatAsState(
+      if (selectedTab == tab) 2.2f else 1f,
+      tween(320, easing = CapsuleEase),
+      label = "Tab width",
+    )
+    return weight
+  }
+
+  @Composable
+  private fun capsuleTab(tab: String, colors: CapsuleColors, modifier: Modifier) {
+    val on = selectedTab == tab
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale = animateFloatAsState(
+      if (pressed) 0.96f else 1f,
+      tween(120, easing = CapsuleEase),
+      label = "Tab press",
+    )
+    Box(
+      modifier.height(50.dp)
+        .semantics {
+          contentDescription = expandedTabTitle(tab)
+          selected = on
+        }
+        .graphicsLayer {
+          scaleX = scale.value
+          scaleY = scale.value
+        }
+        .clickable(interactionSource = interaction, indication = null, role = Role.Tab) {
+          tapTab(tab)
+        }
+        .clip(RoundedCornerShape(25.dp))
+        .background(if (on) colors.ink else Color.Transparent),
+      contentAlignment = Alignment.Center,
+    ) {
+      if (on) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Icon(barIconPainter(tab, true), null, Modifier.size(22.dp), tint = colors.onInk)
+          Text(
+            tabTitle(tab),
+            Modifier.clearAndSetSemantics {},
+            color = colors.onInk,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+          )
+        }
+      } else {
+        Icon(barIconPainter(tab, false), null, Modifier.size(24.dp), tint = colors.icon)
+      }
+    }
+  }
+
+  @Composable
+  private fun barIconPainter(tab: String, selected: Boolean) =
+    if (tab == "threads") {
+      painterResource(if (selected) R.drawable.code_home_active else R.drawable.code_home)
+    } else {
+      tabIconPainter(tab)
+    }
+
   @Composable
   private fun tabSwitcher() {
     if (tabs.isEmpty()) return
-    val position = animateFloatAsState(
-      targetValue = tabs.indexOf(selectedTab).coerceAtLeast(0).toFloat(),
-      animationSpec = spring(dampingRatio = 0.86f, stiffness = 580f),
-      label = "Selected tab",
-    )
+    val target = tabs.indexOf(selectedTab).coerceAtLeast(0).toFloat()
+    // Settings mounts its own bar, so a bar a tap creates slides from where the tapped one was.
+    val position = remember { Animatable(takeTapHandoff() ?: target) }
+    LaunchedEffect(target) {
+      position.animateTo(target, spring(dampingRatio = 0.86f, stiffness = 580f))
+    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
       Surface(
-        modifier = Modifier
-          .then(if (floating) Modifier.padding(8.dp) else Modifier.widthIn(max = (tabs.size * 82).dp))
-          .fillMaxSize(),
+        modifier = Modifier.padding(8.dp).fillMaxSize(),
         shape = CircleShape,
         color = Color(containerColor),
-        shadowElevation = if (floating) 5.dp else 0.dp,
+        border = null,
+        shadowElevation = 5.dp,
       ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
           val cell = maxWidth / tabs.size
-          val pillWidth = if (floating) cell else minOf(cell - 12.dp, 68.dp).coerceAtLeast(48.dp)
-          val pillInset = (cell - pillWidth) / 2
           val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
           // Read animated values in the layer so motion never remeasures the bar or its icons.
           Box(
             Modifier
               .align(Alignment.CenterStart)
-              .width(pillWidth)
-              .height(minOf(maxHeight, if (floating) 46.dp else 42.dp))
-              .padding(horizontal = if (floating) 5.dp else 0.dp, vertical = if (floating) 3.dp else 0.dp)
-              .graphicsLayer {
-                translationX = direction * (pillInset.toPx() + position.value * cell.toPx())
-              }
+              .width(cell)
+              .height(minOf(maxHeight, 46.dp))
+              .padding(horizontal = 5.dp, vertical = 3.dp)
+              .graphicsLayer { translationX = direction * position.value * cell.toPx() }
               .background(Color(indicatorColor), CircleShape)
           )
           Row(Modifier.fillMaxSize().selectableGroup()) {
@@ -253,13 +449,16 @@ class T3WorkspaceNavigationView(
                     interactionSource = interaction,
                     indication = androidx.compose.material3.ripple(),
                     role = Role.Tab,
-                    onClick = { onTabSelected(mapOf("tab" to tab)) },
+                    onClick = {
+                      tapHandoff = position.value to SystemClock.uptimeMillis()
+                      tapTab(tab)
+                    },
                   )
                   .semantics { contentDescription = expandedTabTitle(tab) },
                 contentAlignment = Alignment.Center,
               ) {
                 Icon(
-                  if (tab == "threads") painterResource(if (selected) R.drawable.code_home_active else R.drawable.code_home) else tabIconPainter(tab),
+                  barIconPainter(tab, selected),
                   contentDescription = null,
                   modifier = Modifier.size((23 * textScale).dp).graphicsLayer {
                     scaleX = scale.value
@@ -352,7 +551,7 @@ class T3WorkspaceNavigationView(
         tabs.forEach { tab ->
           railItem(tab, fraction) {
             expanded = false
-            onTabSelected(mapOf("tab" to tab))
+            tapTab(tab)
           }
         }
         Spacer(Modifier.weight(1f))
@@ -469,5 +668,46 @@ class T3WorkspaceNavigationView(
     // Labels fade in over the second half of the widening, once there is room for them, and
     // fade out over the first half of the narrowing, before the surface clips them.
     fun labelAlpha(fraction: Float) = ((fraction - 0.5f) / 0.5f).coerceIn(0f, 1f)
+
+    // Long enough for a slow first visit to a tab; a tap JavaScript refused then snaps back.
+    const val TAP_CONFIRM_MS = 2000L
+
+    // Set in WorkspaceTabPanes.tsx.
+    const val PANES_ID = "workspace-tab-panes"
+    const val PANE_ID_PREFIX = "workspace-tab-pane-"
+
+    private const val TAP_HANDOFF_MS = 1000L
+    private var tapHandoff: Pair<Float, Long>? = null
+
+    fun takeTapHandoff(): Float? {
+      val handoff = tapHandoff ?: return null
+      tapHandoff = null
+      return handoff.first.takeIf { SystemClock.uptimeMillis() - handoff.second < TAP_HANDOFF_MS }
+    }
   }
+}
+
+private val CapsuleEase = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f)
+
+private enum class CapsuleColors(
+  val container: Color,
+  val edge: Color,
+  val ink: Color,
+  val onInk: Color,
+  val icon: Color,
+) {
+  Light(
+    container = Color(0xFFE6E6EB),
+    edge = Color.Transparent,
+    ink = Color(0xFF1C1C1E),
+    onInk = Color.White,
+    icon = Color(0xFF48484A),
+  ),
+  Dark(
+    container = Color(0xFF232328),
+    edge = Color(0xFF34343B),
+    ink = Color(0xFFF7F7F9),
+    onInk = Color.Black,
+    icon = Color(0xFFE5E5EA),
+  ),
 }

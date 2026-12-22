@@ -195,7 +195,9 @@ export const readAloudController = createReadAloudController(
   async (text, settings, signal, from) => {
     if (settings.provider === "system") {
       const voices =
-        settings.voice || Platform.OS === "android" ? await Speech.getAvailableVoicesAsync() : [];
+        settings.voice || Platform.OS === "android"
+          ? await Speech.getAvailableVoicesAsync().catch(() => [])
+          : [];
       signal.throwIfAborted();
       return systemPlayback(text, {
         ...settings,

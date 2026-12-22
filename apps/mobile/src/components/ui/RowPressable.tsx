@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { GestureDetector } from "react-native-gesture-handler";
 
@@ -26,6 +26,7 @@ export function RowPressable({
   return (
     <GestureDetector gesture={hoverGesture}>
       <Pressable
+        unstable_pressDelay={Platform.OS === "android" ? 220 : undefined}
         {...props}
         onPressIn={(event) => {
           pressMotion.onPressIn();

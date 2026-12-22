@@ -21,6 +21,46 @@ const CARD_TEXT_ROLES = [
   "--color-primary-text",
 ] as const;
 
+/**
+ * Code Chat's black and white palette, in the inks of the native capsule tab switcher
+ * (CapsuleColors in T3WorkspaceNavigationModule.kt). Only red, amber and green carry meaning, so
+ * the blue and violet status roles turn ink, and the indigo "waiting on you" role turns amber.
+ */
+function monochromeAccents(dark: boolean, attention: string) {
+  const ink = dark ? "#f7f7f9" : "#1c1c1e";
+  const onInk = dark ? "#000000" : "#ffffff";
+  return {
+    "--color-primary": ink,
+    "--color-primary-foreground": onInk,
+    "--color-primary-text": ink,
+    "--color-prominent-action": ink,
+    "--color-prominent-action-foreground": onInk,
+    "--color-focus": ink,
+    "--color-switch-active-track": ink,
+    "--color-switch-active-thumb": onInk,
+    "--color-md-link": ink,
+    "--color-inline-skill-border": themeColorWithAlpha(ink, 0.3),
+    "--color-update": dark ? "#232328" : "#e6e6eb",
+    "--color-update-foreground": ink,
+    "--color-user-bubble": ink,
+    "--color-user-bubble-foreground": onInk,
+    "--color-user-bubble-foreground-muted": dark ? "#48484a" : "#d1d1d6",
+    "--color-user-bubble-skill-foreground": onInk,
+    "--color-md-user-code-text": onInk,
+    "--color-md-user-code-bg": dark ? "#e0e0e5" : "#3a3a3c",
+    "--color-md-user-fence-bg": dark ? "#e6e6eb" : "#2c2c2e",
+    "--color-md-user-fence-text": onInk,
+    "--color-thread-selected": dark ? "#2c2c31" : "#e6e6eb",
+    "--color-thread-selected-foreground": ink,
+    "--color-thread-selected-foreground-muted": dark ? "#b4b4bb" : "#52525b",
+    "--color-adaptive-sky-600-400": ink,
+    "--color-adaptive-sky-500-a25-400-a25": themeColorWithAlpha(ink, 0.25),
+    "--color-adaptive-violet-600-400": ink,
+    "--color-adaptive-violet-500-a12-a16": themeColorWithAlpha(ink, dark ? 0.16 : 0.12),
+    "--color-adaptive-indigo-600-300": attention,
+  };
+}
+
 // A selected row in a sidebar sits on the drawer, so it must stay visible there with its labels.
 function withVisibleSelection(variables: MobileThemeVariables): MobileThemeVariables {
   const selected = themeColorWithContrast(
@@ -101,11 +141,10 @@ function platformThemeVariables(
           "--color-sheet-solid": screen,
           "--color-composer-panel": screen,
           "--color-composer-surface": dark ? "#1c1c1e" : "#ffffff",
-          "--color-composer-border": dark ? "#2f2f33" : "#ececf0",
-          "--color-user-bubble": dark ? "#1f1f22" : "#f3f3f5",
+          "--color-composer-border": dark ? "#34343b" : "#dcdce1",
           "--color-card": dark ? "#141416" : "#ffffff",
           "--color-card-alt": dark ? "#1c1c1e" : "#ffffff",
-          "--color-subtle": dark ? "#161618" : "#f4f4f5",
+          "--color-subtle": dark ? "#232328" : "#f0f0f3",
           "--color-subtle-strong": dark ? "#1f1f23" : "#ececef",
           "--color-border": dark ? "#242428" : "#e5e5e7",
           "--color-border-subtle": dark ? "#1d1d21" : "#efefef",
@@ -113,13 +152,14 @@ function platformThemeVariables(
           "--color-md-strong": dark ? "#ffffff" : "#111111",
           "--color-foreground": dark ? "#ffffff" : "#171717",
           "--color-drawer-foreground": dark ? "#ffffff" : "#171717",
-          "--color-drawer-foreground-muted": dark ? "#8e8e96" : "#6c6c74",
+          "--color-drawer-foreground-muted": dark ? "#9a9aa2" : "#636369",
           "--color-foreground-secondary": dark ? "#a8a8b0" : "#52525b",
-          "--color-foreground-muted": dark ? "#8e8e96" : "#6c6c74",
-          "--color-placeholder": dark ? "#8e8e96" : "#6c6c74",
+          "--color-foreground-muted": dark ? "#9a9aa2" : "#636369",
+          "--color-placeholder": dark ? "#9a9aa2" : "#636369",
           "--color-icon": dark ? "#f5f5f7" : "#171717",
           "--color-icon-muted": dark ? "#9a9aa2" : "#6c6c74",
           "--color-icon-subtle": dark ? "#9a9aa2" : "#71717a",
+          ...monochromeAccents(dark, variables["--color-warning-foreground"]),
         }
       : {}),
     "--color-header": neutral ? screen : frame,

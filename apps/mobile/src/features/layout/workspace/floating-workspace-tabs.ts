@@ -1,6 +1,12 @@
 // Keep the native drawing inset out of the visible size and edge margins.
 export const FLOATING_TABS = { edge: 16, bottom: 6, gap: 12, shadow: 8 };
 
+/** Room for the capsule tab bar down to the screen's bottom edge, matching the native capsule. */
+export function capsuleTabBarHeight(safeAreaBottom: number) {
+  const gapAbove = 8;
+  return gapAbove + 62 + Math.max(safeAreaBottom, 8) + 6;
+}
+
 export function floatingTabsBarWidth(paneWidth: number, leftInset: number) {
   return paneWidth - (Math.max(leftInset, FLOATING_TABS.edge) - FLOATING_TABS.edge);
 }
