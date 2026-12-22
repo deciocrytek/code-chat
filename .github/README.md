@@ -43,7 +43,7 @@ If you publish your own version, give it your own name, icon and package ID.
 
 Code Chat exists because of [T3 Code](https://github.com/pingdotgg/t3code), made by [T3 Tools, Inc.](https://t3.codes) and [its contributors](https://github.com/pingdotgg/t3code/graphs/contributors). Their full commit history is kept in this repository, and [their original README](../README.md) is still here.
 
-Please report Code Chat problems here, not to the T3 Code team. If a bug also happens in the official app, follow [their contributing guide](../CONTRIBUTING.md).
+Please don't report Code Chat problems to the T3 Code team. If a bug also happens in the official app, follow [their contributing guide](../CONTRIBUTING.md).
 
 ## License and trademarks
 
