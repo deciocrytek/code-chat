@@ -11,7 +11,7 @@ This guide covers the personal Android release workflow for **Code Chat** (`com.
   - Key alias: `codechat`
 - Android SDK & emulator (`skipii_qa` AVD for headless verification).
 - Google Drive sync folder for APK delivery:
-  - `/Users/macbook/Library/CloudStorage/GoogleDrive-YOUR_ACCOUNT/My Drive/`
+  - `~/Library/CloudStorage/GoogleDrive-*/My Drive/` (the `*` is the signed-in account; keep it out of the repo, which is public)
 
 ---
 
@@ -90,7 +90,7 @@ Copy the verified APK with the versioned filename, confirm byte-for-byte SHA-256
 ```bash
 VERSION=$(node -p "require('./apps/mobile/assets/code-chat/release.json').version")
 SRC="apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
-DST="/Users/macbook/Library/CloudStorage/GoogleDrive-YOUR_ACCOUNT/My Drive/Code-Chat-${VERSION}-arm64.apk"
+DST="$(echo "$HOME"/Library/CloudStorage/GoogleDrive-*/"My Drive")/Code-Chat-${VERSION}-arm64.apk"
 
 cp "$SRC" "$DST"
 shasum -a 256 "$SRC" "$DST"
@@ -103,6 +103,12 @@ Always reply to Derek with the `https://drive.google.com/file/d/${ITEM_ID}/view`
 ---
 
 ## 6. Pulling Upstream T3 Code Updates
+
+`apps/mobile/deps/react-native-screens-*-codechat.N.tgz` is upstream's tarball plus
+[react-native-screens-predictive-back.patch](./react-native-screens-predictive-back.patch). When upstream ships a new
+tarball, take theirs, then unpack it, run `patch -p1` with that file inside `package/`, append `-codechat.N` to the
+version in `package.json` and `t3-fork.json`, repack it, and point `apps/mobile/package.json` at the result.
+Without it Android back swipes stop previewing and `systemBack` falls back to the default transition.
 
 Because Code Chat lives on the `android/conversation` branch with `upstream` pointing to `pingdotgg/t3code`:
 

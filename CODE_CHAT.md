@@ -1,10 +1,10 @@
 # Code Chat
 
-Personal Android-focused fork of [T3 Code](https://github.com/pingdotgg/t3code), customized for everyday mobile use with ChatGPT-style Android UI polish, built-in on-device notifications, and seamless Read Aloud audio handling.
+Unofficial, personal Android-focused fork of [T3 Code](https://github.com/pingdotgg/t3code) by T3 Tools, Inc., customized for everyday mobile use with a messaging-style inbox, built-in on-device notifications, and seamless Read Aloud audio handling. Not affiliated with or endorsed by T3 Tools, Inc.; see [TRADEMARK.md](./TRADEMARK.md).
 
 - **App Name:** Code Chat
 - **Android Package:** `com.decio.codechat`
-- **Current Release:** `2.6.13` (`versionCode: 13`)
+- **Current Release:** `2.6.34` (`versionCode: 34`)
 - **Branch:** `android/conversation`
 - **GitHub Fork (`origin`):** `https://github.com/deciocrytek/t3code`
 - **Upstream (`upstream`):** `https://github.com/pingdotgg/t3code`
@@ -13,13 +13,13 @@ Personal Android-focused fork of [T3 Code](https://github.com/pingdotgg/t3code),
 
 ## What's Customized in Code Chat
 
-| Area                       | Summary                                                                                                                                                                                                                                                                    |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Brand & Identity**       | Custom **Code Chat** name, `com.decio.codechat` package ID, release signing config, and **Swiss Dialogue** adaptive launcher & monochrome notification icons (`apps/mobile/assets/code-chat/` + `apps/mobile/plugins/withCodeChatPersonalBuild.cjs`).                      |
-| **Android Chat UI**        | ChatGPT-style floating top pill header & bottom composer, content scrolling cleanly behind/around floating controls, crisp press-state feedback (with mushy Android haptics disabled), matched keyboard-to-composer spacing, and smooth send-to-chat transition animation. |
-| **On-Phone Notifications** | Built-in Android local notifications (`apps/mobile/modules/t3-agent-notifications/`) with a quiet background connection service (`remoteMessaging` foreground service) so alerts fire reliably on-device without requiring an external push relay.                         |
-| **Read Aloud Audio Focus** | Pressing the speaker button requests Android transient audio focus (`AUDIOFOCUS_GAIN_TRANSIENT`), pausing background videos/music (YouTube, Spotify, podcasts) while reading and automatically resuming them on finish, pause, or stop.                                    |
-| **Clean Message Actions**  | Streamlined per-reply action row (`Copy`, `Read aloud`, `Share`, `Fork`) with duplicate headphone action removed.                                                                                                                                                          |
+| Area                       | Summary                                                                                                                                                                                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Brand & Identity**       | Custom **Code Chat** name, `com.decio.codechat` package ID, release signing config, and **Comment Bubble** monochrome adaptive launcher & notification icons (`apps/mobile/assets/code-chat/` + `apps/mobile/plugins/withCodeChatPersonalBuild.cjs`). |
+| **Android Chat UI**        | Searchable inbox with unread and pinned filters, a floating capsule tab switcher (Feedii's), full-screen chats with a flat header, animated message bubbles and a two-row composer with model, plan and permission controls.                          |
+| **On-Phone Notifications** | Built-in Android local notifications (`apps/mobile/modules/t3-agent-notifications/`) with a quiet background connection service (`remoteMessaging` foreground service) so alerts fire reliably on-device without requiring an external push relay.    |
+| **Read Aloud Audio Focus** | Pressing the speaker button requests Android transient audio focus (`AUDIOFOCUS_GAIN_TRANSIENT`), pausing background videos/music (YouTube, Spotify, podcasts) while reading and automatically resuming them on finish, pause, or stop.               |
+| **Clean Message Actions**  | Streamlined per-reply action row (`Copy`, `Read aloud`, `Share`, `Fork`) with duplicate headphone action removed.                                                                                                                                     |
 
 See [docs/code-chat/CHANGELOG.md](./docs/code-chat/CHANGELOG.md) for the full release history.
 
@@ -31,6 +31,7 @@ Because Code Chat is maintained as a clean fork of `pingdotgg/t3code`, custom Co
 
 ```text
 t3code/
+├── .github/README.md                                 # Public GitHub page (shown instead of upstream's README.md)
 ├── CODE_CHAT.md                                      # This project guide
 ├── docs/code-chat/
 │   ├── CHANGELOG.md                                  # Release history (2.6.x)
@@ -43,6 +44,12 @@ t3code/
     ├── modules/t3-native-controls/                   # Native Android controls + transient audio focus bridge
     └── src/                                          # Mobile app UI, notifications, and Read Aloud logic
 ```
+
+---
+
+## Delivery Rule
+
+After any big change to the app, always finish by building the signed release APK, copying it to Google Drive and sending Derek the `https://drive.google.com/file/d/<ITEM_ID>/view` link, without being asked. Say plainly what was and wasn't tested. Steps: [docs/code-chat/RELEASING.md](./docs/code-chat/RELEASING.md).
 
 ---
 
