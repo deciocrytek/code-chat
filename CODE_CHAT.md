@@ -6,7 +6,7 @@ Unofficial, personal Android-focused fork of [T3 Code](https://github.com/pingdo
 - **Android Package:** `com.decio.codechat`
 - **Current Release:** `2.6.34` (`versionCode: 34`)
 - **Branch:** `android/conversation`
-- **GitHub Fork (`origin`):** `https://github.com/deciocrytek/t3code`
+- **GitHub Fork (`origin`):** `https://github.com/deciocrytek/code-chat`
 - **Upstream (`upstream`):** `https://github.com/pingdotgg/t3code`
 
 ---
