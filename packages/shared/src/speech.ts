@@ -240,12 +240,16 @@ export function encodeSpeechWav(samples: Float32Array | { readonly s16le: Uint8A
   return new Uint8Array(buffer);
 }
 
-/** Recorder WAVs have a fixed 44-byte header and 32,000 bytes per second. */
+/** Android AAC recordings carry elapsed milliseconds in the name. PCM WAVs use 32,000 bytes per second. */
 export function voiceMessageDuration(file: {
   readonly name: string;
   readonly mimeType?: string | undefined;
   readonly sizeBytes: number;
 }): number | null {
+  if (file.sizeBytes > 0 && (!file.mimeType || file.mimeType === "audio/mp4")) {
+    const duration = /^recording-\d{13}-([1-9]\d{0,9})\.m4a$/.exec(file.name)?.[1];
+    if (duration) return Number(duration) / 1000;
+  }
   if (
     (file.mimeType && file.mimeType !== "audio/wav") ||
     !/^(?:Voice(?: [1-9]\d*)?|recording-\d{13})\.wav$/.test(file.name) ||

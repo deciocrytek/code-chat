@@ -39,7 +39,8 @@ import {
   part,
 } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Keyboard, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Keyboard, Pressable, ScrollView, View } from "react-native";
+import { TextInput } from "../../components/ui/TextInput";
 
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
 import { AppBar } from "../../components/ui/AppBar";

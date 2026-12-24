@@ -2,6 +2,81 @@
 
 All notable changes to the personal Android **Code Chat** fork (`com.decio.codechat`) on top of upstream `pingdotgg/t3code`.
 
+## [2.6.45] - 2026-12-24
+
+### Changed
+
+- The live timeline folds away when the final reply arrives. Tap **Show thinking** to see progress updates, thinking summaries and tools in order. Use the down arrow to jump to the reply or **Hide thinking** to close the timeline.
+
+## [2.6.44] - 2026-12-24
+
+### Changed
+
+- Once the final reply arrives, the chat keeps the model’s written progress updates and hides the intermediate thinking and tool rows. You can still follow each step while the model works.
+
+## [2.6.43] - 2026-12-23
+
+### Changed
+
+- Thinking summaries, progress updates and tool calls now appear in order in the chat and stay visible after the reply. Tap a command to see its output. Zen mode and tool visibility preferences still apply.
+
+## [2.6.42] - 2026-12-23
+
+### Changed
+
+- In the default theme, your messages now use Charcoal bubbles with white text in light mode and Graphite bubbles with soft white text in dark mode.
+
+## [2.6.41] - 2026-12-23
+
+### Changed
+
+- Hiding the Android keyboard now hides the blinking cursor in text fields throughout Code Chat. Reopen the keyboard to see the cursor again.
+
+## [2.6.40] - 2026-12-23
+
+### Changed
+
+- Tap the project or model button to open its picker again. Swiping still changes the selection, and a long press still opens the picker.
+- Brightened the project and model dots halfway back to their original opacity. Their size and the label fade stay the same.
+
+## [2.6.39] - 2026-12-23
+
+### Changed
+
+- Project and model names stay centered and fade in as you swipe. Slide back to cancel. The dots below each name are smaller and much dimmer.
+
+## [2.6.38] - 2026-12-22
+
+### Changed
+
+- Swipe the project or model button on Home and in new chats, or the model button in an existing chat. The label follows your finger and the dots inside show your position. Slide back before releasing to cancel.
+- Taps leave the selection alone. Hold a button to open its full picker. Model swipes use favorites, or the available catalog when you have no favorites.
+
+## [2.6.37] - 2026-12-22
+
+### Changed
+
+- Progress updates share one collapsible summary in Android chats. Tap View activity to see earlier updates, commands and their output. When work finishes, the summary folds above the final reply.
+
+## [2.6.36] - 2026-12-22
+
+### Changed
+
+- Swipe left or right on the model button to cycle through available favorites, or on the project button to switch projects. Tap either button to open the full picker.
+- Projects with the latest chat activity appear first. Reading an old chat leaves the order alone.
+- Tap the usage chart again to close it on Home or in a chat.
+
+## [2.6.35] - 2026-12-22
+
+### Changed
+
+- The Android inbox lists the most recent messages first, including replies. Unread chats have a high-contrast badge, bold title and stronger preview text. Pinned chats keep their pin and appear in the Pinned filter.
+- Tap the microphone on Home or in a chat to record audio. You can switch apps, lock the screen or swipe Code Chat away. Tap Stop in the app or the Android notification to attach the M4A to the original draft. You can play it, remove it or send it yourself.
+
+### Fixed
+
+- Paste a screenshot into the Home chat field to add it as an image alongside your message.
+
 ## [2.6.34] - 2026-12-22
 
 ### Changed

@@ -47,6 +47,8 @@ cd apps/mobile
 T3CODE_ANDROID_PERSONAL_BUILD=1 pnpm exec expo prebuild --platform android --clean
 ```
 
+For changes in shared packages such as `packages/client-runtime`, Gradle can reuse a stale JavaScript bundle. In the command below, use `:app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease` in place of `:app:assembleRelease` to refresh the bundle.
+
 Then build the release APK:
 
 ```bash

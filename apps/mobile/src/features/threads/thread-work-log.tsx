@@ -1,3 +1,4 @@
+import { ActivityStep } from "./ThreadActivity";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { Button } from "../../components/ui/Button";
 import { ProposedPlanCard } from "./ProposedPlanCard";
@@ -490,6 +491,7 @@ export type RenderReasoning = (
 ) => ReactNode;
 
 interface ThreadWorkLogProps {
+  readonly inlineSince?: string | undefined;
   readonly continuesWorkLog?: boolean | undefined;
   readonly activities: ReadonlyArray<ThreadFeedActivity>;
   readonly anchorKey: string;
@@ -531,6 +533,7 @@ export function ThreadWorkLog(props: ThreadWorkLogProps) {
       key={row.id}
       row={row}
       anchorKey={props.anchorKey}
+      inlineSince={props.inlineSince}
       copied={props.copiedRowId === row.id}
       expanded={props.expandedRows[row.id] ?? false}
       environmentId={props.environmentId}
@@ -559,6 +562,28 @@ export function ThreadWorkLog(props: ThreadWorkLogProps) {
           props.renderReasoning(text, { sourceId: MessageId.make(plan.id) })
         }
       />
+    );
+  }
+
+  const step = props.activities[0];
+  if (props.inlineSince && step) {
+    const thought = step.projectedItem.item.type === "reasoning";
+    return (
+      <ActivityStep
+        since={props.inlineSince}
+        createdAt={step.createdAt}
+        kind={thought ? "thought" : "tool"}
+      >
+        {thought ? (
+          <ThreadReasoningGroupEntry
+            row={step}
+            environmentId={props.environmentId}
+            renderReasoning={props.renderReasoning}
+          />
+        ) : (
+          renderRow(step)
+        )}
+      </ActivityStep>
     );
   }
 
@@ -1278,7 +1303,9 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const answerPreview = history?.preview;
   const accessiblePreview = [previewText, answerPreview].filter(Boolean).join(": ");
   const displayText =
-    readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, expanded, messages);
+    readTitle ??
+    row.groupStandIn?.label ??
+    workEntryRowLabel(row.workEntry, expanded, messages, !!props.inlineSince && !expanded);
   const isSystemNotice = row.projectedItem.item.type === "system_notice";
   const isUsageLimit =
     row.projectedItem.item.type === "error" &&
@@ -1420,7 +1447,13 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               </View>
             ) : (
               <WorkLogLabel
-                tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
+                tone={
+                  isUsageLimit || (props.inlineSince && failed)
+                    ? "warning"
+                    : iconIsDestructive
+                      ? "danger"
+                      : "default"
+                }
               >
                 {displayText}
               </WorkLogLabel>

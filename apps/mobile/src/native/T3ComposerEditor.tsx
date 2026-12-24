@@ -1,6 +1,7 @@
 import { TextInputWrapper } from "expo-paste-input";
 import { useImperativeHandle, useRef } from "react";
-import { TextInput, type TextInputInstance } from "react-native";
+import { type TextInputInstance } from "react-native";
+import { TextInput } from "../components/ui/TextInput";
 
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { useScaledTextRole } from "../features/settings/appearance/useScaledTextRole";

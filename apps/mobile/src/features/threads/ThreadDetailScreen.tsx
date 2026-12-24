@@ -1712,6 +1712,9 @@ function ThreadDetailBody(
                     syncing={props.syncing}
                     threadTitle={props.selectedThread.title}
                     latestRun={props.activityRun}
+                    needsInput={
+                      props.activePendingApproval !== null || props.activePendingUserInput !== null
+                    }
                     activeWorkStartedAt={props.activeWorkStartedAt}
                     runlessWorkActive={props.runlessWorkActive ?? false}
                     listRef={listRef}
@@ -2199,6 +2202,7 @@ function ThreadDetailBody(
                         onStopThread={props.onStopThread}
                         onResumeQueue={props.onResumeQueue}
                         onSendMessage={handleSendMessage}
+                        usageLimitsOpen={usageLimitsOpen}
                         onShowUsageLimits={showUsageLimits}
                         canSwitchProvider={props.canSwitchThreadProvider}
                         onHeightChange={handleComposerHeightChange}

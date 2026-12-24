@@ -186,6 +186,9 @@ class T3ComposerEditorModule : Module() {
       Prop("singleLineCentered") { view: T3ComposerEditorView, singleLineCentered: Boolean ->
         view.setSingleLineCentered(singleLineCentered)
       }
+      Prop("caretHidden") { view: T3ComposerEditorView, hidden: Boolean ->
+        view.setCaretHidden(hidden)
+      }
       Prop("editable") { view: T3ComposerEditorView, editable: Boolean ->
         view.setEditable(editable)
       }

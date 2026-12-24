@@ -1,18 +1,19 @@
 import { AsyncResult } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
+import { TextInputWrapper } from "expo-paste-input";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useMemo, useRef, useState } from "react";
 import {
   Keyboard,
-  Modal,
+  useWindowDimensions,
   Pressable,
   ScrollView,
-  TextInput,
   type TextInputInstance,
   View,
 } from "react-native";
+import { TextInput } from "../../components/ui/TextInput";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SwipeChoice } from "../threads/SwipeChoice";
 
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
@@ -39,16 +40,17 @@ import { trimMessageText } from "@t3tools/shared/model";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { collectProviderUsageLimits, hasProviderUsageLimits } from "@t3tools/shared/usageLimits";
 
+import { ComposerAttachmentThumbnail } from "../../components/ComposerAttachmentStrip";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { useHardwareBack } from "../../lib/backHandler";
-import { cn } from "../../lib/cn";
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import {
+  type ModelOption,
   buildModelOptions,
   groupByProvider,
   resolveDefaultableModelSelection,
@@ -56,6 +58,7 @@ import {
   resolveSelectableModelSelection,
   serverConfigForCwd,
 } from "../../lib/modelOptions";
+import { useNativePaste } from "../../lib/useNativePaste";
 import { useServerConfigs } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
@@ -70,7 +73,6 @@ import {
   useComposerDraft,
   useComposerDraftResetGeneration,
   useStickyComposerModelSelection,
-  waitForComposerContextImport,
 } from "../../state/use-composer-drafts";
 import {
   rememberModelOptions,
@@ -83,6 +85,7 @@ import { ComposerAttachmentButton } from "../threads/ComposerAttachmentButton";
 import { ComposerSheet } from "../threads/ComposerSheet";
 import { ComposerUsageLimits } from "../threads/ComposerUsageLimits";
 import {
+  FavoriteModelSwipe,
   InboxComposerControls,
   InboxComposerSheetHost,
   type InboxComposerSheetKind,
@@ -96,12 +99,8 @@ import {
   resolveNewThreadRuntimeMode,
   runtimeModeChoicesForSupportedModes,
 } from "../threads/thread-settings-options";
-import {
-  ComposerDictationError,
-  ComposerDictationLevelPill,
-} from "../voice-input/ComposerDictationControl";
-import { useVoiceInputController } from "../voice-input/useVoiceInputController";
-import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
+import { ChatRecordingButton, useChatRecordingBusy } from "../voice-input/ChatRecording";
+import { useSubmitAfterNativeImages } from "../threads/useSubmitAfterNativeImages";
 import type { HomeQuickComposerProps } from "./HomeQuickComposer";
 
 const HOME_QUICK_CHAT_DRAFT_KEY = "home-quick-chat";
@@ -120,7 +119,7 @@ function quickChatRuntimeMode(
 export function HomeQuickComposer(props: HomeQuickComposerProps) {
   const gt = useGT();
   const m = useMessages();
-  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const tabBarInset = use(AndroidTabBarInsetContext);
   const { themeAppearance, themeVariables: colors } = useAppearancePreferences();
   const dark = themeAppearance === "dark";
@@ -132,7 +131,6 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
   const draft = useComposerDraft(HOME_QUICK_CHAT_DRAFT_KEY);
   const readResetGeneration = useComposerDraftResetGeneration(HOME_QUICK_CHAT_DRAFT_KEY);
   const inputRef = useRef<TextInputInstance>(null);
-  const [editorSelection, setEditorSelection] = useState({ start: 0, end: 0 });
   const [expanded, setExpanded] = useState(false);
   const [selectedProject, setSelectedProject] = useState<EnvironmentProject | null>(null);
   const [selectedModelOverride, setSelectedModelOverride] = useState<ModelSelection | null>(null);
@@ -284,46 +282,28 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
     [props.projectScopes, props.selectedEnvironmentId, connectedEnvironmentIds],
   );
 
-  const { onPickDraftMedia, onPickDraftFiles } = useComposerAttachmentActions({
+  const { onPickDraftMedia, onPickDraftFiles, onNativePasteImages } = useComposerAttachmentActions({
     draftKey: HOME_QUICK_CHAT_DRAFT_KEY,
     serverConfig,
     locked: submitting,
+    inlineImages: false,
   });
 
-  const voiceInput = useVoiceInputController({
-    disabled: submitting || !props.visible,
-    ownerKey: HOME_QUICK_CHAT_DRAFT_KEY,
-    recordingHandler: null,
-    label: selectedProject?.title ?? gt`Quick chat`,
-    readDraftMessage: () => getComposerDraftSnapshot(HOME_QUICK_CHAT_DRAFT_KEY).text,
-    waitForDraft: (signal) => waitForComposerContextImport(HOME_QUICK_CHAT_DRAFT_KEY, signal),
+  const recordingBusy = useChatRecordingBusy(HOME_QUICK_CHAT_DRAFT_KEY);
+  const nativePaste = useSubmitAfterNativeImages({
+    draftKey: HOME_QUICK_CHAT_DRAFT_KEY,
     readResetGeneration,
-    selection: editorSelection,
-    readSelection: () => editorSelection,
-    hidden: !props.visible,
-    onChangeDraftMessage: (text, selection) => {
-      setComposerDraftText(HOME_QUICK_CHAT_DRAFT_KEY, text);
-      setEditorSelection(selection);
-      setExpanded(true);
-    },
-    onChangeSelection: (selection) => {
-      setEditorSelection(selection);
-    },
+    blocked: submitting || recordingBusy,
+    onPasteImages: onNativePasteImages,
+    onSubmit: () => void submitMessage(),
   });
-
-  const voicePresentation = resolveVoiceComposerPresentation(
-    voiceInput.state,
-    m,
-    voiceInput.rawAudio,
-  );
-  const isRecording = voiceInput.state.phase === "recording";
-  const showDictationLevel =
-    isRecording ||
-    voiceInput.state.phase === "transcribing" ||
-    voiceInput.state.phase === "post-processing";
+  const paste = useNativePaste((uris) => {
+    if (submitting) return;
+    setExpanded(true);
+    void nativePaste.pasteImages(uris);
+  });
 
   const hasContent = trimMessageText(draft.text).length > 0 || draft.attachments.length > 0;
-  const isExpanded = expanded || isRecording;
   const selectedProvider = serverConfig?.providers.find(
     (provider) => provider.instanceId === resolvedModelSelection?.instanceId,
   );
@@ -336,11 +316,47 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
     serverConfig?.managedPolicy,
     selectedProvider?.supportedRuntimeModes,
   );
+  const isSelectedProject = (project: EnvironmentProject | null) =>
+    project === null
+      ? selectedProject === null
+      : selectedProject !== null &&
+        selectedProject.environmentId === project.environmentId &&
+        selectedProject.id === project.id;
+  const selectProject = (project: EnvironmentProject | null) => {
+    if (!isSelectedProject(project)) {
+      setRuntimeOverride(undefined);
+      setUsageReport(null);
+    }
+    setSelectedProject(project);
+  };
+  const projectIndex = pickableProjects.findIndex(({ target }) => isSelectedProject(target)) + 1;
+  const modelPicker = {
+    environmentId: fallbackEnvironmentId,
+    cwd: selectedProject?.workspaceRoot ?? rawServerConfig?.scratchWorkspaceRoot ?? null,
+    providerGroups,
+    selectedModel: resolvedModelSelection,
+    restoreSelection: withRememberedModelOptions,
+    onSelectModel: (option: ModelOption) => {
+      const next = option.selection;
+      rememberModelOptions(next.instanceId, next.model, next.options ?? []);
+      setSelectedModelOverride(next);
+      setStickyComposerModelSelection(next);
+      setUsageReport(null);
+    },
+    runtimeMode,
+    onUpdateRuntimeMode: (mode: RuntimeMode) => {
+      if (fallbackEnvironmentId) setRuntimeOverride({ environmentId: fallbackEnvironmentId, mode });
+    },
+  };
   const openSheet = (kind: InboxComposerSheetKind) => {
     Keyboard.dismiss();
     setSheet(kind);
   };
-  const openUsageLimits = () => {
+  const toggleUsageLimits = () => {
+    if (usageReport) {
+      setUsageReport(null);
+      return;
+    }
     if (!resolvedModelSelection || !serverConfig) return;
     const report = collectProviderUsageLimits(
       resolvedModelSelection.instanceId,
@@ -363,16 +379,15 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
   const collapseComposer = () => {
     inputRef.current?.blur();
     Keyboard.dismiss();
+    setUsageReport(null);
     setExpanded(false);
   };
 
-  useHardwareBack(
-    props.visible && isExpanded && projectSheet === "closed" && sheet === null && !usageReport,
-    () => {
-      collapseComposer();
-      return true;
-    },
-  );
+  useHardwareBack(props.visible && expanded && projectSheet === "closed" && sheet === null, () => {
+    if (usageReport) setUsageReport(null);
+    else collapseComposer();
+    return true;
+  });
 
   // Android can reveal Chats before JS sees the tab change. Keep the bar in that pane,
   // but gate sheets and dialogs separately because they render outside it.
@@ -520,6 +535,7 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
         clearWorkspaceSelection: true,
         deferAttachmentCleanup: true,
       });
+      setUsageReport(null);
       setSelectedProject(null);
       setPlanning(false);
       setRuntimeOverride(undefined);
@@ -535,29 +551,6 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
     await runSubmit().finally(() => setSubmitting(false));
   };
 
-  const handleSend = async () => {
-    if (submitting) return;
-    if (isRecording) {
-      voiceInput.queueSend(() => {
-        void submitMessage();
-      });
-      return;
-    }
-    const snapshot = getComposerDraftSnapshot(HOME_QUICK_CHAT_DRAFT_KEY);
-    const text = trimMessageText(snapshot.text);
-    if (text.length === 0 && snapshot.attachments.length === 0) {
-      if (voiceInput.isAvailable) {
-        setExpanded(true);
-        voiceInput.start();
-      } else {
-        setExpanded(true);
-        inputRef.current?.focus();
-      }
-      return;
-    }
-    await submitMessage();
-  };
-
   const composerPanel = colors["--color-screen"];
   const actionCircleColor = colors["--color-primary"];
   const chipBg = dark ? "#29292d" : "#f6f6f7";
@@ -566,6 +559,14 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
 
   return (
     <>
+      {props.visible && usageReport ? (
+        <Pressable
+          className="absolute inset-0 bg-black/30"
+          accessibilityRole="button"
+          accessibilityLabel={gt`Close`}
+          onPress={() => setUsageReport(null)}
+        />
+      ) : null}
       <KeyboardStickyView
         pointerEvents="box-none"
         style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}
@@ -592,29 +593,22 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
             pointerEvents="none"
           />
 
-          {showDictationLevel ? (
-            <View className="mb-2 items-center">
-              <ComposerDictationLevelPill audioLevels={voiceInput.audioLevels} />
-            </View>
-          ) : null}
-
-          {voiceInput.state.phase === "error" && voiceInput.state.errorCode !== "no-speech" ? (
-            <View className="mb-2">
-              <ComposerDictationError
-                floating
-                error={voiceInput.state.error}
-                code={voiceInput.state.errorCode}
-                onDismiss={voiceInput.cancel}
+          {props.visible && usageReport && fallbackEnvironmentId ? (
+            <View className="pb-2">
+              <ComposerUsageLimits
+                report={usageReport}
+                environmentId={fallbackEnvironmentId}
+                maxHeight={Math.min(360, height * 0.4)}
+                onClose={() => setUsageReport(null)}
               />
             </View>
           ) : null}
-
           <View
             style={{
               backgroundColor: colors["--color-composer-surface"],
               borderColor: colors["--color-composer-border"],
               borderWidth: 1,
-              borderRadius: isExpanded ? 24 : 28,
+              borderRadius: expanded ? 24 : 28,
               paddingHorizontal: 5,
               paddingVertical: 4,
               elevation: dark ? 2 : 3,
@@ -631,31 +625,42 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
                 contentContainerStyle={{ paddingHorizontal: 7, paddingTop: 5, gap: 6 }}
               >
                 {draft.attachments.map((attachment) => (
-                  <Pressable
+                  <View
                     key={attachment.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={gt`Remove attachment`}
-                    onPress={() =>
-                      removeComposerDraftAttachment(HOME_QUICK_CHAT_DRAFT_KEY, attachment.id)
-                    }
-                    className="h-9 max-w-[220px] flex-row items-center gap-1.5 rounded-full px-2.5 active:opacity-70"
+                    className="flex-row items-center gap-1 rounded-2xl pl-1"
                     style={{ backgroundColor: chipBg }}
                   >
-                    <SymbolView name="doc" size={15} tintColor={chipTextColor} type="monochrome" />
-                    <Text
-                      numberOfLines={1}
-                      className="min-w-0 shrink text-[13px] font-t3-medium"
-                      style={{ color: chipTextColor }}
+                    {attachment.type === "image" || attachment.mimeType === "audio/mp4" ? (
+                      <ComposerAttachmentThumbnail
+                        attachment={attachment}
+                        size={42}
+                        borderRadius={12}
+                      />
+                    ) : (
+                      <Text
+                        numberOfLines={1}
+                        className="max-w-[180px] pl-2 text-sm"
+                        style={{ color: chipTextColor }}
+                      >
+                        {attachment.name}
+                      </Text>
+                    )}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={gt`Remove attachment`}
+                      onPress={() =>
+                        removeComposerDraftAttachment(HOME_QUICK_CHAT_DRAFT_KEY, attachment.id)
+                      }
+                      className="size-[40px] items-center justify-center active:opacity-70"
                     >
-                      {attachment.name}
-                    </Text>
-                    <SymbolView
-                      name="xmark"
-                      size={14}
-                      tintColor={chipTextColor}
-                      type="monochrome"
-                    />
-                  </Pressable>
+                      <SymbolView
+                        name="xmark"
+                        size={14}
+                        tintColor={chipTextColor}
+                        type="monochrome"
+                      />
+                    </Pressable>
+                  </View>
                 ))}
               </ScrollView>
             ) : null}
@@ -668,175 +673,102 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
                 onPickFiles={onPickDraftFiles}
               />
 
-              <TextInput
-                ref={inputRef}
-                value={draft.text}
-                onChangeText={(text) => {
-                  setComposerDraftText(HOME_QUICK_CHAT_DRAFT_KEY, text);
-                  if (!expanded && text.length > 0) setExpanded(true);
-                }}
-                onSelectionChange={(event) => {
-                  setEditorSelection(event.nativeEvent.selection);
-                }}
-                onFocus={() => setExpanded(true)}
-                multiline
-                editable={!submitting && !voiceInput.freezesEditor}
-                placeholder={gt`Start a new chat`}
-                placeholderTextColor={colors["--color-foreground-muted"]}
-                accessibilityLabel={gt`Quick chat`}
-                returnKeyType="default"
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  minHeight: 44,
-                  maxHeight: 130,
-                  paddingVertical: 11,
-                  paddingHorizontal: 2,
-                  fontSize: 16,
-                  lineHeight: 22,
-                  color: colors["--color-foreground"],
-                  textAlignVertical: "center",
-                }}
+              <TextInputWrapper style={{ flex: 1, minWidth: 0 }} onPaste={paste}>
+                <TextInput
+                  ref={inputRef}
+                  value={draft.text}
+                  onChangeText={(text) => {
+                    setComposerDraftText(HOME_QUICK_CHAT_DRAFT_KEY, text);
+                    if (!expanded && text.length > 0) setExpanded(true);
+                  }}
+                  onFocus={() => {
+                    setUsageReport(null);
+                    setExpanded(true);
+                  }}
+                  multiline
+                  editable={!submitting}
+                  placeholder={gt`Start a new chat`}
+                  placeholderTextColor={colors["--color-foreground-muted"]}
+                  accessibilityLabel={gt`Quick chat`}
+                  returnKeyType="default"
+                  style={{
+                    minHeight: 44,
+                    maxHeight: 130,
+                    paddingVertical: 11,
+                    paddingHorizontal: 2,
+                    fontSize: 16,
+                    lineHeight: 22,
+                    color: colors["--color-foreground"],
+                    textAlignVertical: "center",
+                  }}
+                />
+              </TextInputWrapper>
+              <ChatRecordingButton
+                draftKey={HOME_QUICK_CHAT_DRAFT_KEY}
+                disabled={submitting || !props.visible || nativePaste.pendingImages > 0}
+                supportsFiles={serverConfig?.environment.capabilities.fileAttachments !== undefined}
+                existingCount={draft.attachments.length}
               />
 
-              {voiceInput.isAvailable ? (
+              {!recordingBusy && (hasContent || nativePaste.pendingImages > 0 || submitting) ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={
-                    isRecording
-                      ? (voicePresentation.statusLabel ?? gt`Stop dictation`)
-                      : gt`Dictate a message`
-                  }
+                  accessibilityLabel={gt`Send message`}
                   disabled={submitting}
                   onPress={() => {
-                    if (isRecording) voiceInput.stop();
-                    else {
-                      setExpanded(true);
-                      voiceInput.start();
-                    }
+                    if (!nativePaste.deferSend()) void submitMessage();
                   }}
-                  className="h-[44px] w-[38px] shrink-0 items-center justify-center rounded-full active:opacity-65"
+                  className="h-[44px] w-[42px] shrink-0 items-center justify-center active:opacity-75"
                 >
-                  <SymbolView
-                    name="mic"
-                    size={21}
-                    tintColor={isRecording ? actionCircleColor : colors["--color-icon-muted"]}
-                    type="monochrome"
-                  />
+                  <View
+                    className="size-[36px] items-center justify-center rounded-full"
+                    style={{ backgroundColor: actionCircleColor }}
+                  >
+                    {submitting || nativePaste.pendingImages > 0 ? (
+                      <AppActivityIndicator
+                        size="small"
+                        color={colors["--color-primary-foreground"]}
+                      />
+                    ) : (
+                      <SymbolView
+                        name="arrow.up"
+                        size={19}
+                        weight="semibold"
+                        tintColor={colors["--color-primary-foreground"]}
+                        type="monochrome"
+                      />
+                    )}
+                  </View>
                 </Pressable>
               ) : null}
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  hasContent || isRecording ? gt`Send message` : gt`Start voice chat`
-                }
-                disabled={submitting}
-                onPress={() => void handleSend()}
-                className="h-[44px] w-[42px] shrink-0 items-center justify-center active:opacity-75"
-              >
-                <View
-                  className="size-[36px] items-center justify-center rounded-full"
-                  style={{ backgroundColor: actionCircleColor }}
-                >
-                  {submitting ? (
-                    <AppActivityIndicator
-                      size="small"
-                      color={colors["--color-primary-foreground"]}
-                    />
-                  ) : (
-                    <SymbolView
-                      name={hasContent || isRecording ? "arrow.up" : "waveform"}
-                      size={19}
-                      weight="semibold"
-                      tintColor={colors["--color-primary-foreground"]}
-                      type="monochrome"
-                    />
-                  )}
-                </View>
-              </Pressable>
             </View>
 
-            {isExpanded ? (
+            {expanded ? (
               <View className="px-[7px] pt-[2px]" pointerEvents={submitting ? "none" : "auto"}>
                 <View className="flex-row items-center gap-1.5 pb-[3px]">
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      selectedProject
-                        ? gt`Project: ${{ name: selectedProject.title }}`
-                        : gt`No project`
-                    }
-                    onPress={() => {
+                  <SwipeChoice
+                    count={pickableProjects.length + 1}
+                    index={projectIndex}
+                    disabled={submitting}
+                    icon={selectedProject ? "folder" : "bubble.left"}
+                    label={selectedProject?.title ?? gt`No project`}
+                    labelAt={(i) => pickableProjects[i - 1]?.target.title ?? gt`No project`}
+                    accessibilityLabel={gt`Choose project`}
+                    onSelect={(index) => selectProject(pickableProjects[index - 1]?.target ?? null)}
+                    onOpen={() => {
                       void Haptics.selectionAsync();
                       Keyboard.dismiss();
                       setProjectSheet("open");
                     }}
-                    className={cn(
-                      "h-[36px] max-w-[52%] flex-row items-center gap-1.5 rounded-full px-2.5 active:opacity-70",
-                      selectedProject ? "bg-thread-selected" : undefined,
-                    )}
-                    style={selectedProject ? undefined : { backgroundColor: chipBg }}
-                  >
-                    <SymbolView
-                      name={selectedProject ? "folder" : "bubble.left"}
-                      size={15}
-                      tintColor={
-                        selectedProject
-                          ? colors["--color-thread-selected-foreground"]
-                          : chipTextColor
-                      }
-                      type="monochrome"
-                    />
-                    <Text
-                      numberOfLines={1}
-                      className={cn(
-                        "min-w-0 shrink text-[13px] font-t3-medium",
-                        selectedProject ? "text-thread-selected-foreground" : undefined,
-                      )}
-                      style={selectedProject ? undefined : { color: chipTextColor }}
-                    >
-                      {selectedProject ? selectedProject.title : gt`No project`}
-                    </Text>
-                    <SymbolView
-                      name="chevron.down"
-                      size={13}
-                      tintColor={
-                        selectedProject
-                          ? colors["--color-thread-selected-foreground"]
-                          : chipTextColor
-                      }
-                      type="monochrome"
-                    />
-                  </Pressable>
-
+                  />
                   {selectedModelOption ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={gt`Choose model`}
-                      onPress={() => {
-                        void Haptics.selectionAsync();
-                        openSheet("model");
-                      }}
-                      className="h-[36px] min-w-0 shrink flex-row items-center gap-1.5 rounded-full px-2.5 active:opacity-70"
-                      style={{ backgroundColor: chipBg }}
-                    >
-                      <Text
-                        numberOfLines={1}
-                        className="min-w-0 shrink text-[13px] font-t3-medium"
-                        style={{ color: chipTextColor }}
-                      >
-                        {selectedModelOption.label}
-                      </Text>
-                      <SymbolView
-                        name="chevron.down"
-                        size={13}
-                        tintColor={chipTextColor}
-                        type="monochrome"
-                      />
-                    </Pressable>
+                    <FavoriteModelSwipe
+                      {...modelPicker}
+                      modelOption={selectedModelOption}
+                      disabled={submitting}
+                      onOpen={() => openSheet("model")}
+                    />
                   ) : null}
-
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={gt`Collapse chat controls`}
@@ -861,15 +793,17 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
                       planning={planning}
                       onTogglePlan={supportsPlan ? () => setPlanning(!planning) : undefined}
                       onOpenSheet={openSheet}
+                      usageLimitsOpen={usageReport !== null}
                       onUsageLimits={
-                        selectedProvider &&
-                        serverConfig &&
-                        hasProviderUsageLimits(
-                          selectedProvider.driver,
-                          serverConfig.providers,
-                          serverConfig.usageLimitSources ?? [],
-                        )
-                          ? openUsageLimits
+                        usageReport ||
+                        (selectedProvider &&
+                          serverConfig &&
+                          hasProviderUsageLimits(
+                            selectedProvider.driver,
+                            serverConfig.providers,
+                            serverConfig.usageLimitSources ?? [],
+                          ))
+                          ? toggleUsageLimits
                           : undefined
                       }
                     />
@@ -880,34 +814,6 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
           </View>
         </View>
       </KeyboardStickyView>
-
-      {props.visible && usageReport && fallbackEnvironmentId ? (
-        <Modal
-          visible
-          transparent
-          animationType="fade"
-          statusBarTranslucent
-          onRequestClose={() => setUsageReport(null)}
-        >
-          <View
-            className="flex-1 justify-end px-3"
-            style={{ paddingBottom: Math.max(insets.bottom, 16) }}
-          >
-            <Pressable
-              className="absolute inset-0 bg-black/30"
-              accessibilityRole="button"
-              accessibilityLabel={gt`Close`}
-              onPress={() => setUsageReport(null)}
-            />
-            <ComposerUsageLimits
-              report={usageReport}
-              environmentId={fallbackEnvironmentId}
-              maxHeight={360}
-              onClose={() => setUsageReport(null)}
-            />
-          </View>
-        </Modal>
-      ) : null}
 
       {!props.visible || projectSheet === "closed" ? null : (
         <ComposerSheet
@@ -933,8 +839,7 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
               accessibilityState={{ selected: selectedProject === null }}
               onPress={() => {
                 void Haptics.selectionAsync();
-                if (selectedProject) setRuntimeOverride(undefined);
-                setSelectedProject(null);
+                selectProject(null);
                 focusAfterProjectSheet.current = true;
                 setProjectSheet("closing");
               }}
@@ -957,10 +862,7 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
             </Pressable>
 
             {pickableProjects.map(({ scope, target }) => {
-              const selected =
-                selectedProject !== null &&
-                selectedProject.environmentId === target.environmentId &&
-                selectedProject.id === target.id;
+              const selected = isSelectedProject(target);
               return (
                 <Pressable
                   key={scope.key}
@@ -968,8 +870,7 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
                   accessibilityState={{ selected }}
                   onPress={() => {
                     void Haptics.selectionAsync();
-                    if (!selected) setRuntimeOverride(undefined);
-                    setSelectedProject(target);
+                    selectProject(target);
                     focusAfterProjectSheet.current = true;
                     setProjectSheet("closing");
                   }}
@@ -1003,21 +904,11 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
         <InboxComposerSheetHost
           kind={sheet}
           surfaceColor={colors["--color-card-alt"]}
-          environmentId={fallbackEnvironmentId}
+          {...modelPicker}
           projectId={selectedProject?.id ?? null}
-          cwd={selectedProject?.workspaceRoot ?? rawServerConfig?.scratchWorkspaceRoot ?? null}
-          providerGroups={providerGroups}
-          selectedModel={resolvedModelSelection}
           prompt={draft.text}
           onPromptChange={(text) => setComposerDraftText(HOME_QUICK_CHAT_DRAFT_KEY, text)}
           reportedModelSelection={null}
-          onSelectModel={(option) => {
-            const next = withRememberedModelOptions(option.selection);
-            rememberModelOptions(next.instanceId, next.model, next.options ?? []);
-            setSelectedModelOverride(next);
-            setStickyComposerModelSelection(next);
-          }}
-          restoreSelection={withRememberedModelOptions}
           onUpdateOptionSelections={(options) => {
             if (!resolvedModelSelection) return;
             const next = { ...resolvedModelSelection, options };
@@ -1025,10 +916,6 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
             setSelectedModelOverride(next);
             setStickyComposerModelSelection(next);
           }}
-          runtimeMode={runtimeMode}
-          onUpdateRuntimeMode={(mode) =>
-            setRuntimeOverride({ environmentId: fallbackEnvironmentId, mode })
-          }
           onClose={() => {
             setSheet(null);
             setExpanded(true);

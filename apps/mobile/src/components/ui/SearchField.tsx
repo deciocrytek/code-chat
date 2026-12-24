@@ -1,5 +1,6 @@
 import { useState, type RefObject } from "react";
-import { Pressable, TextInput, type TextInputInstance, View } from "react-native";
+import { Pressable, type TextInputInstance, View } from "react-native";
+import { TextInput } from "./TextInput";
 
 import { SymbolView } from "./AppSymbol";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";

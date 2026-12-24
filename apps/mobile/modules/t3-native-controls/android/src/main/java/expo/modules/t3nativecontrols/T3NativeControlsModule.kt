@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class T3NativeControlsModule : Module() {
+  private val recordingChanged: () -> Unit = { sendEvent("onChatRecordingChanged", emptyMap<String, Any>()) }
   private var filePreviewPromise: Promise? = null
   private val audioFocusLock = Any()
   private var transientFocusHeld = false
@@ -47,7 +48,23 @@ class T3NativeControlsModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("T3NativeControls")
 
-    Events("onTransientAudioFocusLoss", "onSendGhostFinished")
+    Events("onTransientAudioFocusLoss", "onSendGhostFinished", "onChatRecordingChanged")
+
+    OnCreate { ChatRecordingService.onChange = recordingChanged }
+
+    AsyncFunction("chatRecordingState") {
+      ChatRecordingService.state(checkNotNull(appContext.reactContext))
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("startChatRecording") { key: String, title: String, stop: String ->
+      ChatRecordingService.start(checkNotNull(appContext.currentActivity), key, title, stop)
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("stopChatRecording") { ChatRecordingService.stop() }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("consumeChatRecording") { name: String ->
+      ChatRecordingService.consume(checkNotNull(appContext.reactContext), name)
+    }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("launchSendGhost") { spec: SendGhostSpec ->
       val activity = appContext.currentActivity ?: return@AsyncFunction false
@@ -176,6 +193,7 @@ class T3NativeControlsModule : Module() {
     }
 
     OnDestroy {
+      if (ChatRecordingService.onChange === recordingChanged) ChatRecordingService.onChange = null
       abandonTransientAudioFocus()
     }
   }

@@ -11,10 +11,15 @@ export const INBOX_FILTERS_HEIGHT = 48;
 
 type Filter = "all" | "unread" | "pinned";
 
-const filteredOptions = {
-  pendingTasks: [],
+const inboxOrder = {
+  orderByMessage: true,
   pinReorderEnvironmentIds: new Set<never>(),
   activeReorderEnvironmentIds: new Set<never>(),
+} as const;
+
+const filteredOptions = {
+  ...inboxOrder,
+  pendingTasks: [],
   workingShelfEnabled: false,
   projectFolders: null,
   loadedThreadsOnly: true,
@@ -41,7 +46,8 @@ export function useInboxFilters(threads: ReadonlyArray<EnvironmentThreadShell>, 
   return {
     threads: filtered,
     active: filter !== "all",
-    options: filter === "all" ? undefined : filteredOptions,
+    options:
+      Platform.OS !== "android" ? undefined : filter === "all" ? inboxOrder : filteredOptions,
     controls:
       Platform.OS === "android" ? (
         <InboxFilters unread={scoped ? 0 : unread.length} value={filter} onChange={setFilter} />

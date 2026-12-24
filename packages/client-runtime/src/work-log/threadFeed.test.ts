@@ -1904,6 +1904,87 @@ describe("buildThreadFeed", () => {
     const [steer, answer] = [say("steer", 2, true, true), say("answer", 3)];
     expect(rows([user, steer, answer, final], "zen")).toEqual(["user", "steer", "answer", "final"]);
     const commentary = { ...step, phase: "commentary" as const };
+    const activityRows = (
+      items: OrchestrationV2TurnItem[],
+      live: boolean,
+      revealedMessageId: MessageId | null = null,
+      expanded = false,
+    ) =>
+      deriveThreadFeedPresentation(
+        buildThreadFeed(items.map((item, index) => projected(item, index))),
+        live ? running : null,
+        new Set(expanded ? [runId] : []),
+        new Set(),
+        live ? at(1) : null,
+        false,
+        undefined,
+        { toolCallVisibility: "showAll", inlineActivity: true, revealedMessageId },
+      );
+    const thought: OrchestrationV2TurnItem = {
+      ...base("thinking", at(2), 2),
+      type: "reasoning",
+      text: "Checking the build",
+      streaming: false,
+    };
+    const progress = [user, commentary, passed];
+    const answerRow = { ...final, phase: "final_answer" as const };
+    for (const live of [true, false]) {
+      const feed = activityRows([...progress, failed, steer, answerRow], live);
+      expect(
+        feed
+          .filter((row) => row.type !== "run-fold")
+          .map((row) =>
+            row.type === "activity-group" ? row.activities[0]?.projectedItem.item.id : row.id,
+          ),
+      ).toEqual(
+        live ? ["user", "step", "passed", "failed", "steer", "final"] : ["user", "steer", "final"],
+      );
+      if (live) expect(feed[1]?.inlineSince).toBe(at(1));
+      expect(feed.find((row) => row.id === "final")?.inlineSince).toBeUndefined();
+    }
+    for (const reply of [answerRow, final]) {
+      const items = [...progress, thought, reply];
+      expect(activityRows(items, false)).toMatchObject([
+        { id: "user" },
+        { type: "run-fold", expanded: false, thinking: { replyId: "final" } },
+        { id: "final" },
+      ]);
+      expect(activityRows(items, false, null, true)).toMatchObject([
+        { id: "user" },
+        { type: "run-fold", expanded: true },
+        { id: "step", inlineSince: at(1) },
+        { type: "activity-group", inlineSince: at(1) },
+        { type: "activity-group", inlineSince: at(1) },
+        { id: "final" },
+      ]);
+    }
+    for (const unfinished of [
+      progress,
+      [...progress, { ...answerRow, streaming: true }],
+      [...progress, { ...answerRow, phase: "partial_answer" as const }],
+      [...progress, { ...answerRow, delivery: "async" as const }],
+    ]) {
+      expect(activityRows(unfinished, false).some((row) => row.type === "activity-group")).toBe(
+        true,
+      );
+    }
+    expect(activityRows(progress, true).map((row) => row.type)).toEqual([
+      "message",
+      "message",
+      "activity-group",
+      "run-fold",
+    ]);
+    expect(activityRows(progress, true, step.messageId)[1]?.inlineSince).toBeUndefined();
+    expect(
+      activityRows(
+        [
+          user,
+          { ...assistantMessage(at(2)), messageId: step.messageId, delivery: "async" },
+          passed,
+        ],
+        true,
+      )[1]?.inlineSince,
+    ).toBeUndefined();
     expect(rows([user, commentary, steer, final], "zen")).toEqual(["user", "steer", "final"]);
     for (const phase of ["commentary", "partial_answer", "final_answer", undefined] as const) {
       const partial = { ...answer, ...(phase === undefined ? {} : { phase }) };
@@ -2966,6 +3047,21 @@ it("caps live thought previews while preserving reasoning detail", () => {
     new Set(),
     at,
   );
+  const inline = deriveThreadFeedPresentation(
+    feed,
+    { runId, status: "running", startedAt: at, completedAt: null },
+    new Set(),
+    new Set(),
+    at,
+    false,
+    undefined,
+    { inlineActivity: true, toolCallVisibility: "showAll", revealedMessageId: null },
+  );
+  expect(inline[1]).toMatchObject({
+    type: "activity-group",
+    inlineSince: at,
+    activities: [{ workEntry: { detail: text } }],
+  });
   const header = rows.find((row) => row.type === "work-toggle");
   expect(header).toMatchObject({ summary: "Thinking", live: true });
   expect(header?.thought).toMatch(/^Considering the pending approval/);

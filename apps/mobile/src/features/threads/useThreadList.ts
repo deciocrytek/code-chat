@@ -167,6 +167,7 @@ function observeInbox(
 export function useThreadList(input: {
   readonly threads: LayoutInput["threads"];
   readonly loadedThreadsOnly?: boolean;
+  readonly orderByMessage?: boolean;
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
   readonly environmentId: EnvironmentId | null;
   readonly projectRefs: LayoutInput["projectRefs"];
@@ -195,7 +196,8 @@ export function useThreadList(input: {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
   const messages = useMessages();
   const { threads, workingShelfEnabled, projectFolders = null } = input;
-  const activeReorderDisabled = workingShelfEnabled || projectFolders !== null;
+  const activeReorderDisabled =
+    workingShelfEnabled || projectFolders !== null || input.orderByMessage === true;
   const layoutTime = useMemo(
     () => threadListLayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
     [threads, input.now, input.searchQuery],
@@ -305,6 +307,7 @@ export function useThreadList(input: {
   const layout = useMemo(
     () =>
       buildThreadListItems({
+        orderByMessage: input.orderByMessage,
         pendingOrder: input.pendingOrder,
         threads: threads.filter((thread) => thread.archivedAt === null),
         environmentId: input.environmentId,
@@ -347,6 +350,7 @@ export function useThreadList(input: {
             ),
       }),
     [
+      input.orderByMessage,
       input.pendingOrder,
       threads,
       input.environmentId,

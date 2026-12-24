@@ -6,7 +6,8 @@ import type { ModelSelection, ProviderOptionDescriptor, RuntimeMode } from "@t3t
 import * as Haptics from "expo-haptics";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
-import { Keyboard, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Keyboard, Pressable, ScrollView, View } from "react-native";
+import { TextInput } from "../../components/ui/TextInput";
 import { formatProviderUpdateRequiredNotice } from "@t3tools/client-runtime/providerUpdateRequiredModels";
 
 import { getPromptControlledTraits } from "@t3tools/client-runtime/model-traits";
@@ -22,11 +23,78 @@ import type { ModelOption } from "../../lib/modelOptions";
 import { ComposerSheet } from "./ComposerSheet";
 import {
   ThreadSettingsSessionProvider,
+  applyModelSelection,
+  useModelFavorites,
   useThreadSettingsSession,
   type ThreadSettingsSessionProps,
 } from "./ThreadSettingsSheet";
 import { selectableChoices } from "./thread-settings-options";
-import { isCatalogModelVisible, searchCatalogModels } from "./thread-settings-sheet-state";
+import { useServerConfigs } from "../../state/entities";
+import { SwipeChoice } from "./SwipeChoice";
+import {
+  availableCatalogModels,
+  pendingModelAfterPress,
+  isCatalogModelVisible,
+  searchCatalogModels,
+} from "./thread-settings-sheet-state";
+
+export function FavoriteModelSwipe(
+  props: Pick<
+    ThreadSettingsSessionProps,
+    | "environmentId"
+    | "cwd"
+    | "providerGroups"
+    | "selectedModel"
+    | "onSelectModel"
+    | "restoreSelection"
+    | "runtimeMode"
+    | "onUpdateRuntimeMode"
+  > & {
+    readonly modelOption: ModelOption | null;
+    readonly onOpen: () => void;
+    readonly disabled: boolean;
+  },
+) {
+  const gt = useGT();
+  const configs = useServerConfigs();
+  const config = props.environmentId ? configs.get(props.environmentId) : undefined;
+  const { favoriteKeys } = useModelFavorites(config, props.cwd);
+  const options = availableCatalogModels(
+    props.providerGroups,
+    favoriteKeys.size ? favoriteKeys : undefined,
+  ).filter((option) => !option.isUnavailable && !option.isHidden);
+  const index = options.findIndex(
+    (option) =>
+      option.selection.instanceId === props.selectedModel?.instanceId &&
+      option.selection.model === props.selectedModel.model,
+  );
+  return (
+    <SwipeChoice
+      label={
+        props.modelOption?.shortName ??
+        props.modelOption?.label ??
+        props.selectedModel?.model ??
+        gt`Choose model`
+      }
+      labelAt={(i) => options[i]?.shortName ?? options[i]?.label ?? ""}
+      accessibilityLabel={gt`Choose model`}
+      onOpen={props.onOpen}
+      disabled={props.disabled}
+      count={options.length}
+      index={index}
+      onSelect={(next) => {
+        const pressed = options[next];
+        if (!pressed) return;
+        const selection = pendingModelAfterPress({
+          pressed,
+          pressedIsApplied: false,
+          ...(props.restoreSelection ? { restoreSelection: props.restoreSelection } : {}),
+        });
+        if (selection) applyModelSelection(props, selection);
+      }}
+    />
+  );
+}
 
 export type InboxComposerSheetKind = "model" | "effort" | "access";
 
@@ -749,6 +817,7 @@ export function InboxComposerControls(props: {
   readonly compactControl?: ReactNode;
   readonly large?: boolean;
   readonly onOpenSheet: (kind: InboxComposerSheetKind) => void;
+  readonly usageLimitsOpen: boolean;
   readonly onUsageLimits: (() => void) | undefined;
 }) {
   const gt = useGT();
@@ -819,7 +888,8 @@ export function InboxComposerControls(props: {
       {props.onUsageLimits ? (
         <ComposerInlineControl
           icon="chart.bar.xaxis"
-          label={gt`Usage limits`}
+          label={props.usageLimitsOpen ? gt`Dismiss usage limits` : gt`Usage limits`}
+          selected={props.usageLimitsOpen}
           iconOnly
           showChevron={false}
           onPress={props.onUsageLimits}

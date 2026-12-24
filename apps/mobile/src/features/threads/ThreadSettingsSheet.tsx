@@ -21,6 +21,7 @@ import type {
   ProviderOptionDescriptor,
   ProviderOptionSelection,
   RuntimeMode,
+  ServerConfig,
   ServerSettings,
   ThreadId,
 } from "@t3tools/contracts";
@@ -346,13 +347,45 @@ type ThreadSettingsSessionValue = {
 
 const ThreadSettingsSessionContext = createContext<ThreadSettingsSessionValue | null>(null);
 
+export function useModelFavorites(config: ServerConfig | undefined, cwd: string | null) {
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const settings = config?.settings;
+  const legacyFavorites = AsyncResult.isSuccess(preferences)
+    ? (preferences.value.modelFavorites ?? EMPTY_MODEL_FAVORITES)
+    : EMPTY_MODEL_FAVORITES;
+  const favoritesLoaded =
+    settings !== undefined && (settings.favorites !== null || AsyncResult.isSuccess(preferences));
+  const modelFavorites = resolveModelPreferences(settings ?? DEFAULT_SERVER_SETTINGS, {
+    favorites: legacyFavorites,
+  }).favorites;
+  // A favorite saved under an alias sits on its catalog row, in the catalog the rows come from.
+  const catalogProviders = serverConfigForCwd(config, cwd)?.providers ?? [];
+  const favoriteKeys = new Set(
+    modelFavorites.map((favorite) =>
+      modelFavoriteKey(favorite.provider, resolveModelFavoriteSlug(catalogProviders, favorite)),
+    ),
+  );
+  return { favoriteKeys, favoritesLoaded, legacyFavorites, preferences };
+}
+
+export function applyModelSelection(
+  props: Pick<ThreadSettingsSessionProps, "onSelectModel" | "runtimeMode" | "onUpdateRuntimeMode">,
+  selection: ModelOption,
+) {
+  props.onSelectModel(selection);
+  const mode = compatibleRuntimeModeForChoices(
+    props.runtimeMode,
+    runtimeModeChoicesForSupportedModes(selection.supportedRuntimeModes),
+  );
+  if (mode !== props.runtimeMode) props.onUpdateRuntimeMode(mode);
+}
+
 export function ThreadSettingsSessionProvider(
   props: ThreadSettingsSessionProps & { readonly children: ReactNode },
 ) {
   const gt = useGT();
   const messages = useMessages();
   const registry = use(RegistryContext);
-  const preferences = useAtomValue(mobilePreferencesAtom);
   const configs = useAtomValue(environmentServerConfigsAtom);
   const config = props.environmentId ? configs.get(props.environmentId) : undefined;
   const settings = config?.settings;
@@ -380,14 +413,10 @@ export function ThreadSettingsSessionProvider(
           ).filter((model) => !model.isHidden || isApplied(model)),
         )
       : props.providerGroups;
-  const legacyFavorites = AsyncResult.isSuccess(preferences)
-    ? (preferences.value.modelFavorites ?? EMPTY_MODEL_FAVORITES)
-    : EMPTY_MODEL_FAVORITES;
-  const favoritesLoaded =
-    settings !== undefined && (settings.favorites !== null || AsyncResult.isSuccess(preferences));
-  const modelFavorites = resolveModelPreferences(settings ?? DEFAULT_SERVER_SETTINGS, {
-    favorites: legacyFavorites,
-  }).favorites;
+  const { favoriteKeys, favoritesLoaded, legacyFavorites, preferences } = useModelFavorites(
+    config,
+    props.cwd,
+  );
   const saveSettings = useAtomCommand(serverEnvironment.updateSettings, "model favorites update");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes the one-time legacy model favorites migration to server settings once per connection
   useEffect(() => {
@@ -411,13 +440,6 @@ export function ThreadSettingsSessionProvider(
     saveSettings,
     settings,
   ]);
-  // A favorite saved under an alias sits on its catalog row, in the catalog the rows come from.
-  const catalogProviders = serverConfigForCwd(config, props.cwd)?.providers ?? [];
-  const favoriteKeys = new Set(
-    modelFavorites.map((favorite) =>
-      modelFavoriteKey(favorite.provider, resolveModelFavoriteSlug(catalogProviders, favorite)),
-    ),
-  );
   const [railChoice, setRailChoice] = useState<string>();
   const rail =
     railChoice === FAVORITES_SECTION_KEY ||
@@ -564,12 +586,7 @@ export function ThreadSettingsSessionProvider(
     }
     void Haptics.selectionAsync();
     if (selection) {
-      props.onSelectModel(selection);
-      const mode = compatibleRuntimeModeForChoices(
-        props.runtimeMode,
-        runtimeModeChoicesForSupportedModes(selection.supportedRuntimeModes),
-      );
-      if (mode !== props.runtimeMode) props.onUpdateRuntimeMode(mode);
+      applyModelSelection(props, selection);
     }
     props.onClose();
   };

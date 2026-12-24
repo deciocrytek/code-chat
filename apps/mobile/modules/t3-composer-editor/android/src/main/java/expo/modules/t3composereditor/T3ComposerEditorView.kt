@@ -342,16 +342,27 @@ class T3ComposerEditorView(context: Context, appContext: AppContext) : ExpoView(
     emitContentSizeIfNeeded()
   }
 
+  private var caretHidden = true
+
+  private fun updateCursorVisibility() {
+    editor.isCursorVisible = !caretHidden && editor.isEnabled && !editor.readOnly
+  }
+
+  fun setCaretHidden(hidden: Boolean) {
+    caretHidden = hidden
+    updateCursorVisibility()
+  }
+
   fun setEditable(editable: Boolean) {
     editor.isEnabled = editable
     editor.isFocusable = editable
     editor.isFocusableInTouchMode = editable
-    editor.isCursorVisible = editable && !editor.readOnly
+    updateCursorVisibility()
   }
 
   fun setReadOnly(readOnly: Boolean) {
     editor.readOnly = readOnly
-    editor.isCursorVisible = editor.isEnabled && !readOnly
+    updateCursorVisibility()
   }
 
   fun setEnterBehavior(behavior: String) {

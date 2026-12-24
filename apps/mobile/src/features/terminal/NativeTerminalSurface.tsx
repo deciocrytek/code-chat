@@ -8,13 +8,13 @@ import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type R
 import {
   Pressable,
   ScrollView,
-  TextInput,
   View,
   type LayoutChangeEvent,
   type NativeSyntheticEvent,
   type TextInputInstance,
   type ViewProps,
 } from "react-native";
+import { TextInput } from "../../components/ui/TextInput";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { MOBILE_TYPOGRAPHY } from "../../lib/typography";

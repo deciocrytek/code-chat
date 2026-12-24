@@ -2,6 +2,8 @@ import { requireNativeView } from "expo";
 import { useState, type Ref } from "react";
 import { processColor, View, type NativeSyntheticEvent, type ViewProps } from "react-native";
 
+import { useKeyboardState } from "react-native-keyboard-controller";
+
 import { cn } from "../../lib/cn";
 import { flattenThemeColor } from "../../lib/mobileTheme";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
@@ -21,6 +23,7 @@ interface NativeSecretInputProps extends ViewProps {
   readonly placeholderColor: number;
   readonly cursorColor: number;
   readonly fontSize: number;
+  readonly caretHidden: boolean;
   readonly editable: boolean;
   readonly revealed: boolean;
   readonly returnKey: "next" | "done";
@@ -44,6 +47,7 @@ function nativeColor(value: string) {
  * The frame matches AppTextInput's.
  */
 export function SecretTextInput({ onMount, secret = true, ...props }: SecretTextInputProps) {
+  const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
   const theme = useUniwindTheme();
   const surface = theme["--color-input"];
   const [revealed, setRevealed] = useState(false);
@@ -72,6 +76,7 @@ export function SecretTextInput({ onMount, secret = true, ...props }: SecretText
         placeholderColor={nativeColor(flattenThemeColor(theme["--color-placeholder"], surface))}
         cursorColor={nativeColor(flattenThemeColor(theme["--color-focus"], surface))}
         fontSize={FONT_SIZE}
+        caretHidden={!keyboardVisible}
         editable={props.editable}
         revealed={!secret || revealed}
         returnKey={props.returnKeyType ?? "done"}

@@ -33,6 +33,7 @@ export function useComposerAttachmentActions(props: {
   readonly draftKey: string | null;
   readonly serverConfig: ServerConfig | null | undefined;
   readonly locked?: boolean;
+  readonly inlineImages?: boolean;
   /** A queued message being edited keeps its attachments outside the draft. */
   readonly existingAttachmentNames?: ReadonlyArray<string>;
 }) {
@@ -54,7 +55,8 @@ export function useComposerAttachmentActions(props: {
       return 0;
     }
     return appendComposerDraftAttachments(key, attachments, {
-      appendReference: true,
+      appendReference:
+        props.inlineImages !== false || attachments.some((item) => item.type !== "image"),
       skipImageReferencesWithoutText: true,
       insertion,
     });

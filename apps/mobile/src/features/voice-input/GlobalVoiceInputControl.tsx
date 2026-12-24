@@ -10,6 +10,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { CompactVoiceWaveform, ComposerDictationError } from "./ComposerDictationControl";
+import { useChatRecordingEvents } from "./ChatRecording";
 import { useGlobalVoiceInput } from "./VoiceInputProvider";
 import { resolveVoiceComposerPresentation } from "./voiceInputPresentation";
 
@@ -19,6 +20,7 @@ const IOS_BOTTOM_CHROME_CLEARANCE = 64;
 const ENTERING = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 
 export function GlobalVoiceInputControl(props: { readonly children: ReactNode }) {
+  useChatRecordingEvents();
   const voice = useGlobalVoiceInput();
   const resolveMessage = useMessages();
   const visible =

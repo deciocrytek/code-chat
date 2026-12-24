@@ -86,7 +86,12 @@ import {
   useHardwareKeyboardCommand,
 } from "../keyboard/hardwareKeyboardCommands";
 import { resolveProjectThreadCreationBranch } from "./projectThreadCreationValidation";
-import { resolveDraftProjectSelection } from "./new-task-project-selection";
+import { SwipeChoice } from "./SwipeChoice";
+import { useRemoteConnectionStatus } from "../../state/use-remote-environment-registry";
+import {
+  getProjectScopeSelectionTarget,
+  resolveDraftProjectSelection,
+} from "./new-task-project-selection";
 import {
   resolveNewTaskBranchLabel,
   resolveNewTaskWorkspaceLabel,
@@ -179,6 +184,7 @@ export function NewTaskDraftScreen(props: {
   const flowKey = newTaskFlowKey(currentRoute);
   const { getShare, isLoading: isIncomingShareInboxLoading } = useIncomingShare();
   const { projectScopes, selectedProject, selectedProjectKey, setProject } = flow;
+  const { connectedEnvironments } = useRemoteConnectionStatus();
   // selectedProject falls back to the environment's first project; remember only a chosen one.
   useRememberThreadProject(
     selectedProject &&
@@ -186,17 +192,14 @@ export function NewTaskDraftScreen(props: {
       ? selectedProject
       : null,
   );
-  const selectedProjectLabel = (() => {
-    if (!selectedProject) return null;
-    const scope = projectScopes.find((candidate) =>
-      candidate.projectRefs.some(
-        (ref) =>
-          ref.environmentId === selectedProject.environmentId &&
-          ref.projectId === selectedProject.id,
-      ),
-    );
-    return scope?.title ?? selectedProject.title;
-  })();
+  const selectedScopeIndex = projectScopes.findIndex((scope) =>
+    scope.projectRefs.some(
+      (ref) =>
+        ref.environmentId === selectedProject?.environmentId &&
+        ref.projectId === selectedProject.id,
+    ),
+  );
+  const selectedProjectLabel = projectScopes[selectedScopeIndex]?.title ?? selectedProject?.title;
   const { onReconnectEnvironment } = useRemoteConnections();
   const environmentRuntime = useRemoteEnvironmentRuntime(selectedProject?.environmentId ?? null);
   const connectionState = environmentRuntime?.connectionState ?? "offline";
@@ -791,6 +794,41 @@ export function NewTaskDraftScreen(props: {
   const contextProjectLabel = flow.isScratchDraft
     ? gt`No project`
     : (selectedProjectLabel ?? selectedProject.title);
+  const projectControl =
+    Platform.OS === "android" ? (
+      <SwipeChoice
+        accessibilityLabel={gt`Choose project`}
+        label={contextProjectLabel}
+        icon={flow.isScratchDraft ? "bubble.left" : "folder"}
+        onOpen={chooseProject}
+        labelAt={(i) => projectScopes[i]?.title ?? ""}
+
+        count={props.incomingShareId ? 0 : projectScopes.length}
+        index={selectedScopeIndex}
+        disabled={isComposerInteractionLocked}
+        onSelect={(index) => {
+          const scope = projectScopes[index];
+          if (!scope) return;
+          const connected = new Set(
+            connectedEnvironments
+              .filter((env) => env.connectionState === "connected")
+              .map((env) => env.environmentId),
+          );
+          setProject(getProjectScopeSelectionTarget(scope, selectedEnvironmentId, connected));
+        }}
+      />
+    ) : (
+      <ComposerInlineControl
+        accessibilityHint={gt`Opens the project picker`}
+        accessibilityLabel={gt`Project: ${{ project: contextProjectLabel }}`}
+        chevronDirection="right"
+        disabled={isComposerInteractionLocked}
+        icon="folder"
+        label={contextProjectLabel}
+        maxWidth="100%"
+        onPress={chooseProject}
+      />
+    );
   const hero =
     Platform.OS === "android" || flow.isScratchDraft ? (
       <View className="items-center gap-2 px-6" testID="new-task-hero">
@@ -798,15 +836,7 @@ export function NewTaskDraftScreen(props: {
           {Platform.OS === "android" ? gt`What can I help with?` : <T>What should we work on?</T>}
         </Text>
         <View className="flex-row flex-wrap items-center justify-center gap-x-1">
-          <ComposerInlineControl
-            accessibilityHint={gt`Opens the project picker`}
-            accessibilityLabel={contextProjectLabel}
-            chevronDirection="right"
-            disabled={isComposerInteractionLocked}
-            icon="folder"
-            label={contextProjectLabel}
-            onPress={chooseProject}
-          />
+          {projectControl}
           {environmentControl}
         </View>
         {shareUnavailableNotice}
@@ -885,18 +915,7 @@ export function NewTaskDraftScreen(props: {
 
   const contextControls = (
     <View className="flex-row items-center gap-1 px-2">
-      <View className="min-w-0 shrink">
-        <ComposerInlineControl
-          accessibilityHint={gt`Opens the project picker`}
-          accessibilityLabel={gt`Project: ${{ project: contextProjectLabel }}`}
-          chevronDirection="right"
-          disabled={isComposerInteractionLocked}
-          icon="folder"
-          label={contextProjectLabel}
-          maxWidth="100%"
-          onPress={chooseProject}
-        />
-      </View>
+      <View className="min-w-0 shrink">{projectControl}</View>
       <View className="min-w-0 shrink">
         <ComposerInlineControl
           accessibilityLabel={

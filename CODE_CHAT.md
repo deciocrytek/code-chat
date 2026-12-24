@@ -4,7 +4,7 @@ Unofficial, personal Android-focused fork of [T3 Code](https://github.com/pingdo
 
 - **App Name:** Code Chat
 - **Android Package:** `com.decio.codechat`
-- **Current Release:** `2.6.34` (`versionCode: 34`)
+- **Current Release:** `2.6.45` (`versionCode: 45`)
 - **Branch:** `android/conversation`
 - **GitHub Fork (`origin`):** `https://github.com/deciocrytek/code-chat`
 - **Upstream (`upstream`):** `https://github.com/pingdotgg/t3code`
@@ -13,13 +13,13 @@ Unofficial, personal Android-focused fork of [T3 Code](https://github.com/pingdo
 
 ## What's Customized in Code Chat
 
-| Area                       | Summary                                                                                                                                                                                                                                               |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Brand & Identity**       | Custom **Code Chat** name, `com.decio.codechat` package ID, release signing config, and **Comment Bubble** monochrome adaptive launcher & notification icons (`apps/mobile/assets/code-chat/` + `apps/mobile/plugins/withCodeChatPersonalBuild.cjs`). |
-| **Android Chat UI**        | Searchable inbox with unread and pinned filters, a floating capsule tab switcher (Feedii's), full-screen chats with a flat header, animated message bubbles and a two-row composer with model, plan and permission controls.                          |
-| **On-Phone Notifications** | Built-in Android local notifications (`apps/mobile/modules/t3-agent-notifications/`) with a quiet background connection service (`remoteMessaging` foreground service) so alerts fire reliably on-device without requiring an external push relay.    |
-| **Read Aloud Audio Focus** | Pressing the speaker button requests Android transient audio focus (`AUDIOFOCUS_GAIN_TRANSIENT`), pausing background videos/music (YouTube, Spotify, podcasts) while reading and automatically resuming them on finish, pause, or stop.               |
-| **Clean Message Actions**  | Streamlined per-reply action row (`Copy`, `Read aloud`, `Share`, `Fork`) with duplicate headphone action removed.                                                                                                                                     |
+| Area                       | Summary                                                                                                                                                                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Brand & Identity**       | Custom **Code Chat** name, `com.decio.codechat` package ID, release signing config, and **Comment Bubble** monochrome adaptive launcher & notification icons (`apps/mobile/assets/code-chat/` + `apps/mobile/plugins/withCodeChatPersonalBuild.cjs`).                                                   |
+| **Android Chat UI**        | Searchable inbox with unread and pinned filters, a floating capsule tab switcher (Feedii's), full-screen chats with a flat header, animated message bubbles, a live activity timeline that folds under **Show thinking** after a reply and a two-row composer with model, plan and permission controls. |
+| **On-Phone Notifications** | Built-in Android local notifications (`apps/mobile/modules/t3-agent-notifications/`) with a quiet background connection service (`remoteMessaging` foreground service) so alerts fire reliably on-device without requiring an external push relay.                                                      |
+| **Read Aloud Audio Focus** | Pressing the speaker button requests Android transient audio focus (`AUDIOFOCUS_GAIN_TRANSIENT`), pausing background videos/music (YouTube, Spotify, podcasts) while reading and automatically resuming them on finish, pause, or stop.                                                                 |
+| **Clean Message Actions**  | Streamlined per-reply action row (`Copy`, `Read aloud`, `Share`, `Fork`) with duplicate headphone action removed.                                                                                                                                                                                       |
 
 See [docs/code-chat/CHANGELOG.md](./docs/code-chat/CHANGELOG.md) for the full release history.
 

@@ -685,7 +685,14 @@ export function buildThreadListRowItems(input: {
 
 const sortSettledThreadsReusingLast = createMemoizedSettledThreadSorter<EnvironmentThreadShell>();
 
+export function inboxMessageTime(thread: EnvironmentThreadShell) {
+  const sent = thread.latestUserMessageAt ?? thread.latestRun?.requestedAt ?? thread.createdAt;
+  const reply = thread.latestRun?.completedAt;
+  return reply && Date.parse(reply) > Date.parse(sent) ? reply : sent;
+}
+
 export function buildThreadListItems(input: {
+  readonly orderByMessage?: boolean | undefined;
   readonly pendingOrder?: PendingThreadOrder | null;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly environmentId: EnvironmentId | null;
@@ -806,12 +813,20 @@ export function buildThreadListItems(input: {
     };
   }
 
+  const chronological = input.orderByMessage === true && projectFolders === null;
   // A pending reorder can split a group, so its members are put back together.
-  const orderedPinned = adjacentGroupMembers(
-    applyPendingThreadOrder(partition.pinnedThreads, "pinned", pending),
-  );
-  const orderedActive =
-    projectFolders !== null || workingShelfEnabled
+  const orderedPinned = chronological
+    ? []
+    : adjacentGroupMembers(applyPendingThreadOrder(partition.pinnedThreads, "pinned", pending));
+  const orderedActive = chronological
+    ? adjacentGroupMembers(
+        [...partition.pinnedThreads, ...partition.activeThreads]
+          .map((thread) => ({ thread, time: Date.parse(inboxMessageTime(thread)) }))
+          .sort((a, b) => b.time - a.time)
+          .map(({ thread }) => thread),
+        true,
+      )
+    : projectFolders !== null || workingShelfEnabled
       ? partition.activeThreads
       : adjacentGroupMembers(
           applyPendingThreadOrder(partition.activeThreads, "active", pending),
@@ -861,7 +876,8 @@ export function buildThreadListItems(input: {
         ...(thread.group && grouped.activeIds?.has(thread.group.id) ? { groupActive: true } : {}),
         ...shape,
         // A pinned group brings its unpinned members into Pinned.
-        pinned: shape.pinned && thread.pinnedAt != null,
+        pinned:
+          (shape.pinned || (chronological && section === "active")) && thread.pinnedAt != null,
         wokeAt: shape.variant !== "slim" ? resolveThreadListWokeAt(thread, { now }) : null,
         isLast: false,
       });
@@ -884,7 +900,11 @@ export function buildThreadListItems(input: {
       pinned: false,
     });
   } else {
-    push("active", orderedActive, { variant: "card", snoozed: false, pinned: false });
+    push("active", orderedActive, {
+      variant: "card",
+      snoozed: false,
+      pinned: false,
+    });
   }
   const workingShelfHeaderIndex = shelves.workingCount > 0 ? items.length : null;
   push(

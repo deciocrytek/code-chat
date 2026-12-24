@@ -6,7 +6,8 @@ import {
 } from "@t3tools/client-runtime/voice-input";
 import { useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
-import { AppState, TextInput, View } from "react-native";
+import { AppState, View } from "react-native";
+import { TextInput } from "../../components/ui/TextInput";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { Button } from "../../components/ui/Button";

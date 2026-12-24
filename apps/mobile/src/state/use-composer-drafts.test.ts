@@ -674,6 +674,21 @@ describe("mobile composer drafts", () => {
     };
     const options = { appendReference: true, skipImageReferencesWithoutText: true } as const;
 
+    it("keeps a recorded message and a screenshot out of the prompt while referencing documents", () => {
+      const recording = {
+        ...video,
+        id: "recording",
+        name: "recording-1797977600000-12500.m4a",
+        mimeType: "audio/mp4",
+        fileUri: "file:///recording.m4a",
+      };
+      const key = "home-quick-chat";
+      appendComposerDraftAttachments(key, [recording, image, notes], options);
+      const draft = getComposerDraftSnapshot(key);
+      expect(draft.text).toBe("[notes.txt](t3-context://v1/file/notes) ");
+      expect(draft.attachments).toEqual([recording, image, notes]);
+    });
+
     it("adds image chips only once the prompt has text, and always chips other files", () => {
       const key = "environment-1:image-only-draft";
       expect(appendComposerDraftAttachments(key, [image, pickedImage, video, notes], options)).toBe(

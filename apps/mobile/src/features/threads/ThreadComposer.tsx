@@ -129,6 +129,7 @@ import {
 } from "../../state/use-model-option-memory";
 import { useOptionalNewTaskFlow } from "./new-task-flow-provider";
 import {
+  FavoriteModelSwipe,
   InboxComposerControls,
   InboxComposerSheetHost,
   type InboxComposerSheetKind,
@@ -158,12 +159,16 @@ import {
   ComposerDictationLevelPill,
 } from "../voice-input/ComposerDictationControl";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
+import { ChatRecordingButton, useChatRecordingBusy } from "../voice-input/ChatRecording";
 import { rawAudioChoiceAtom } from "../voice-input/VoiceInputProvider";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { attachVoiceRecording } from "../voice-input/rawAudio";
 import { hasEnvironmentVoiceCapture } from "../voice-input/voiceDestination";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
-import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
+import type {
+  ExistingThreadSettingsRouteParams,
+  ThreadSettingsSessionProps,
+} from "./ThreadSettingsSheet";
 import { perfProbe } from "../development/perf-probe-hooks";
 import {
   useThreadSettingsSheetPresentation,
@@ -232,6 +237,7 @@ export interface ThreadComposerProps {
     followUp?: ActiveTurnComposerAction,
     stillSendable?: () => boolean,
   ) => Promise<MessageId | null>;
+  readonly usageLimitsOpen: boolean;
   readonly onShowUsageLimits: (report: UsageLimitsReport | null) => void;
   readonly canSwitchProvider: boolean;
   readonly onHeightChange?: (height: number) => void;
@@ -501,6 +507,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),
     offersSideChat: props.offersSideChat === true,
   });
+  const recordingBusy = useChatRecordingBusy(composerDraftKey);
   const rawAudioEnabled = useAtomValue(rawAudioChoiceAtom);
   const showingAudioHint = useRef(false);
   const closeInspectorSheet = use(InspectorSheetContext);
@@ -541,7 +548,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     readResetGeneration,
     selection: composerMenu.selection,
     readSelection: () => captureComposerDraftInsertion(composerDraftKey),
-    hidden: props.hidden,
+    hidden: Platform.OS === "android" || props.hidden,
     onChangeDraftMessage: (text, selection) => {
       setComposerDraftText(composerDraftKey, text);
       rememberComposerDraftSelection(composerDraftKey, text, selection);
@@ -582,7 +589,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     );
   };
   const isEditorLocked = composerLocked || voiceInput.freezesEditor;
-  const isSubmissionLocked = composerLocked || voiceInput.blocksSubmission;
+  const isSubmissionLocked = composerLocked || voiceInput.blocksSubmission || recordingBusy;
   const voicePresentation = resolveVoiceComposerPresentation(
     voiceInput.state,
     messages,
@@ -907,21 +914,49 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     Keyboard.dismiss();
     setInboxSheet(kind);
   };
-  const effectiveRuntimeMode =
-    props.isDraft && newTaskFlow
-      ? newTaskFlow.runtimeMode
-      : (threadDraftSettings.runtimeMode ?? props.selectedThread.runtimeMode);
+  const draftFlow = props.isDraft ? newTaskFlow : null;
+  const effectiveRuntimeMode = draftFlow
+    ? draftFlow.runtimeMode
+    : (threadDraftSettings.runtimeMode ?? props.selectedThread.runtimeMode);
+  const modelPicker = {
+    environmentId: draftFlow ? draftFlow.selectedEnvironmentId : props.environmentId,
+    cwd: draftFlow ? draftFlow.workspaceCwd : props.projectCwd,
+    providerGroups: draftFlow
+      ? draftFlow.providerGroups
+      : inbox
+        ? groupByProvider(modelOptions)
+        : [],
+    selectedModel: draftFlow ? draftFlow.selectedModel : currentModelSelection,
+    restoreSelection: withRememberedModelOptions,
+    onSelectModel: (option) => {
+      if (draftFlow) {
+        draftFlow.setSelectedModelKey(option.key, option.selection.options);
+        return;
+      }
+      const selection = withStoredThreadModelOptions(option, props.selectedThread.modelSelection);
+      rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
+      selectThreadModel(
+        {
+          environmentId: props.environmentId,
+          threadId: props.selectedThread.id,
+          draftKey: composerDraftKey,
+        },
+        selection,
+        messages,
+      );
+    },
+    runtimeMode: effectiveRuntimeMode,
+    onUpdateRuntimeMode: (runtimeMode) => {
+      if (draftFlow) {
+        draftFlow.setRuntimeMode(runtimeMode);
+        return;
+      }
+      updateComposerDraftSettings(composerOwnerKey, { runtimeMode });
+    },
+  } satisfies Partial<ThreadSettingsSessionProps>;
   const modelControl = (
     // Only the expanded label can truncate; shrinking the icon-only control clips the icon.
-    <View
-      className={
-        inbox
-          ? "min-w-0 shrink rounded-2xl bg-subtle"
-          : compactEditor.isExpanded
-            ? "min-w-0 shrink"
-            : "shrink-0"
-      }
-    >
+    <View className={compactEditor.isExpanded ? "min-w-0 shrink" : "shrink-0"}>
       <ComposerModelControl
         size={usesLargeControls ? "large" : "regular"}
         modelOption={currentModelOption}
@@ -930,9 +965,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         reportedSelection={props.reportedModelSelection}
         prompt={draftMessage}
         surfaceColor={composerPanel}
-        iconOnly={!inbox && !compactEditor.isExpanded}
-        hideOptionsSummary={inbox}
-        onPress={inbox ? () => openInboxSheet("model") : openSettings}
+        iconOnly={!compactEditor.isExpanded}
+        onPress={openSettings}
       />
     </View>
   );
@@ -1330,18 +1364,27 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     {modelControl}
                   </Animated.View>
                 ) : null}
-                <ComposerDictationButton
-                  size={usesLargeControls ? "large" : "regular"}
-                  state={voiceInput.state}
-                  statusLabel={voicePresentation.statusLabel}
-                  rawAudio={acceptsAudio && rawAudioEnabled === true}
-                  isAvailable={voiceInput.isAvailable}
-                  disabled={isSubmissionLocked}
-                  onStart={startVoiceInput}
-                  onStop={voiceInput.stop}
-                  onCancel={voiceInput.cancel}
-                />
-                {showStopAction && !dictationOwnsSend ? (
+                {inbox ? (
+                  <ChatRecordingButton
+                    draftKey={composerDraftKey}
+                    disabled={composerLocked}
+                    existingCount={draftAttachments.length + queuedEditAttachments.length}
+                    supportsFiles={maxAudioBytes !== undefined}
+                  />
+                ) : (
+                  <ComposerDictationButton
+                    size={usesLargeControls ? "large" : "regular"}
+                    state={voiceInput.state}
+                    statusLabel={voicePresentation.statusLabel}
+                    rawAudio={acceptsAudio && rawAudioEnabled === true}
+                    isAvailable={voiceInput.isAvailable}
+                    disabled={isSubmissionLocked}
+                    onStart={startVoiceInput}
+                    onStop={voiceInput.stop}
+                    onCancel={voiceInput.cancel}
+                  />
+                )}
+                {recordingBusy ? null : showStopAction && !dictationOwnsSend ? (
                   <ComposerActionButton
                     size={usesLargeControls ? "large" : "regular"}
                     accessibilityLabel={gt`Stop agent`}
@@ -1372,7 +1415,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           </View>
           {inbox ? (
             <View className="min-w-0 flex-row items-center gap-1 px-1 pb-1">
-              {modelControl}
+              <FavoriteModelSwipe
+                {...modelPicker}
+                modelOption={currentModelOption}
+                disabled={composerLocked}
+                onOpen={() => openInboxSheet("model")}
+              />
               <InboxComposerControls
                 modelOption={currentModelOption}
                 selection={currentModelSelection}
@@ -1395,7 +1443,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 compactControl={compactControl}
                 large={usesLargeControls}
                 onOpenSheet={openInboxSheet}
-                onUsageLimits={usageLimitsOffered ? openUsageLimits : undefined}
+                usageLimitsOpen={props.usageLimitsOpen}
+                onUsageLimits={
+                  props.usageLimitsOpen
+                    ? () => onShowUsageLimits(null)
+                    : usageLimitsOffered
+                      ? openUsageLimits
+                      : undefined
+                }
               />
             </View>
           ) : null}
@@ -1414,50 +1469,18 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         <InboxComposerSheetHost
           kind={inboxSheet}
           surfaceColor={materialTheme["--color-card-alt"]}
-          environmentId={
-            props.isDraft && newTaskFlow ? newTaskFlow.selectedEnvironmentId : props.environmentId
-          }
+          {...modelPicker}
           projectId={
             props.isDraft && newTaskFlow
               ? (newTaskFlow.selectedProject?.id ?? null)
               : props.selectedThread.projectId
           }
-          cwd={props.isDraft && newTaskFlow ? newTaskFlow.workspaceCwd : props.projectCwd}
           {...(lockedProviderInstanceId ? { lockedProviderInstanceId } : {})}
-          providerGroups={
-            props.isDraft && newTaskFlow
-              ? newTaskFlow.providerGroups
-              : groupByProvider(modelOptions)
-          }
-          selectedModel={
-            props.isDraft && newTaskFlow ? newTaskFlow.selectedModel : currentModelSelection
-          }
           prompt={props.isDraft && newTaskFlow ? newTaskFlow.prompt : draftMessage}
           onPromptChange={
             props.isDraft && newTaskFlow ? newTaskFlow.setPrompt : props.onChangeDraftMessage
           }
           reportedModelSelection={props.reportedModelSelection ?? null}
-          onSelectModel={(option) => {
-            if (props.isDraft && newTaskFlow) {
-              newTaskFlow.setSelectedModelKey(option.key, option.selection.options);
-              return;
-            }
-            const selection = withStoredThreadModelOptions(
-              option,
-              props.selectedThread.modelSelection,
-            );
-            rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
-            selectThreadModel(
-              {
-                environmentId: props.environmentId,
-                threadId: props.selectedThread.id,
-                draftKey: composerDraftKey,
-              },
-              selection,
-              messages,
-            );
-          }}
-          restoreSelection={withRememberedModelOptions}
           onUpdateOptionSelections={(options) => {
             if (props.isDraft && newTaskFlow) {
               newTaskFlow.setSelectedModelOptions(options);
@@ -1477,14 +1500,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               { ...currentModelSelection, options },
               messages,
             );
-          }}
-          runtimeMode={effectiveRuntimeMode}
-          onUpdateRuntimeMode={(runtimeMode) => {
-            if (props.isDraft && newTaskFlow) {
-              newTaskFlow.setRuntimeMode(runtimeMode);
-              return;
-            }
-            updateComposerDraftSettings(composerOwnerKey, { runtimeMode });
           }}
           onClose={() => setInboxSheet(null)}
         />

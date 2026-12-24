@@ -362,7 +362,7 @@ export function SettingsVoiceRouteScreen() {
             />
           </SettingsSection>
         ) : null}
-        {hasEnvironmentVoiceCapture ? (
+        {Platform.OS !== "android" && hasEnvironmentVoiceCapture ? (
           <SettingsSection>
             <SettingsSwitchRow
               label={gt`Raw audio`}

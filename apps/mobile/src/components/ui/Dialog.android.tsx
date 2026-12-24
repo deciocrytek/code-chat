@@ -17,6 +17,7 @@ import { useScaledTextRole } from "../../features/settings/appearance/useScaledT
 
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useSyncExternalStore } from "react";
+import { useKeyboardState } from "react-native-keyboard-controller";
 import { themeColorWithContrast } from "../../lib/mobileTheme";
 import type { Alert, AlertButton } from "react-native";
 import type { ConfirmDialogRequest, TextInputDialogRequest } from "./Dialog.types";
@@ -173,6 +174,7 @@ function DialogPresentation(props: DialogPresentationProps) {
   const titleTypography = useScaledTextRole("title");
   const bodyTypography = useScaledTextRole("footnote");
   const inputTypography = useScaledTextRole("body");
+  const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
   const inputState = useNativeState(props.inputInitialValue ?? "");
   const inputSelection = useNativeState({ start: 0, end: props.inputInitialValue?.length ?? 0 });
   const confirm = () => {
@@ -263,7 +265,7 @@ function DialogPresentation(props: DialogPresentationProps) {
                   unfocusedTextColor: colors["--color-foreground"],
                   focusedIndicatorColor: colors["--color-focus"],
                   unfocusedIndicatorColor: colors["--color-border"],
-                  cursorColor: colors["--color-focus"],
+                  cursorColor: keyboardVisible ? colors["--color-focus"] : "transparent",
                 }}
               >
                 <OutlinedTextField.Label>

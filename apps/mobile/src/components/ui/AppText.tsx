@@ -1,11 +1,11 @@
 import {
   Platform,
   Text as RNText,
-  TextInput as RNTextInput,
   type TextInputInstance,
   type TextInputProps as RNTextInputProps,
   type TextProps as RNTextProps,
 } from "react-native";
+import { TextInput as RNTextInput } from "./TextInput";
 
 import { MOBILE_TEXT_CLASSES } from "../../lib/typography";
 

@@ -43,6 +43,9 @@ class T3SecretInputModule : Module() {
       Prop("fontSize") { view: T3SecretInputView, value: Float ->
         view.input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, value)
       }
+      Prop("caretHidden") { view: T3SecretInputView, hidden: Boolean ->
+        view.input.isCursorVisible = !hidden
+      }
       Prop("editable") { view: T3SecretInputView, value: Boolean -> view.input.isEnabled = value }
       Prop("revealed") { view: T3SecretInputView, value: Boolean -> view.setRevealed(value) }
       Prop("returnKey") { view: T3SecretInputView, value: String ->

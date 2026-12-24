@@ -29,6 +29,7 @@ const CARD_TEXT_ROLES = [
 function monochromeAccents(dark: boolean, attention: string) {
   const ink = dark ? "#f7f7f9" : "#1c1c1e";
   const onInk = dark ? "#000000" : "#ffffff";
+  const bubbleText = dark ? "#ececf1" : "#ffffff";
   return {
     "--color-primary": ink,
     "--color-primary-foreground": onInk,
@@ -42,14 +43,14 @@ function monochromeAccents(dark: boolean, attention: string) {
     "--color-inline-skill-border": themeColorWithAlpha(ink, 0.3),
     "--color-update": dark ? "#232328" : "#e6e6eb",
     "--color-update-foreground": ink,
-    "--color-user-bubble": ink,
-    "--color-user-bubble-foreground": onInk,
-    "--color-user-bubble-foreground-muted": dark ? "#48484a" : "#d1d1d6",
-    "--color-user-bubble-skill-foreground": onInk,
-    "--color-md-user-code-text": onInk,
-    "--color-md-user-code-bg": dark ? "#e0e0e5" : "#3a3a3c",
-    "--color-md-user-fence-bg": dark ? "#e6e6eb" : "#2c2c2e",
-    "--color-md-user-fence-text": onInk,
+    "--color-user-bubble": dark ? "#29292e" : "#323237",
+    "--color-user-bubble-foreground": bubbleText,
+    "--color-user-bubble-foreground-muted": "#d1d1d6",
+    "--color-user-bubble-skill-foreground": bubbleText,
+    "--color-md-user-code-text": bubbleText,
+    "--color-md-user-code-bg": dark ? "#3a3a40" : "#414147",
+    "--color-md-user-fence-bg": dark ? "#222226" : "#2c2c2e",
+    "--color-md-user-fence-text": bubbleText,
     "--color-thread-selected": dark ? "#2c2c31" : "#e6e6eb",
     "--color-thread-selected-foreground": ink,
     "--color-thread-selected-foreground-muted": dark ? "#b4b4bb" : "#52525b",

@@ -307,7 +307,8 @@ export function WorkingSectionSettings() {
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const workingShelfEnabled =
-    AsyncResult.isSuccess(preferences) && preferences.value.workingShelfEnabled !== false;
+    AsyncResult.isSuccess(preferences) &&
+    (preferences.value.workingShelfEnabled ?? Platform.OS !== "android");
 
   return (
     <View className="gap-3">

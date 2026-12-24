@@ -22,7 +22,8 @@ import {
   type Ref,
 } from "react";
 import { type M, getMessages, msg, useGT, useMessages } from "gt-react-native";
-import { Platform, Pressable, TextInput, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
+import { TextInput } from "../../components/ui/TextInput";
 import { LegendList } from "@legendapp/list/react-native";
 import { WebView } from "react-native-webview";
 import * as Clipboard from "expo-clipboard";

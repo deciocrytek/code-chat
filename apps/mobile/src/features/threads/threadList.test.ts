@@ -519,6 +519,48 @@ describe("buildThreadListItems", () => {
   });
 });
 
+it("orders inbox chats by sends and replies across pins without promoting metadata edits", () => {
+  const threads = [
+    makeThread({
+      id: ThreadId.make("pin"),
+      title: "Pinned",
+      pinnedAt: NOW,
+      updatedAt: NOW,
+      latestUserMessageAt: "2026-06-01T01:00:00.000Z",
+    }),
+    makeThread({
+      id: ThreadId.make("sent"),
+      title: "Sent",
+      latestUserMessageAt: "2026-06-01T02:00:00.000Z",
+    }),
+    makeThread({
+      id: ThreadId.make("reply"),
+      title: "Reply",
+      latestUserMessageAt: "2026-06-01T00:00:00.000Z",
+      latestRun: {
+        runId: RunId.make("latest-reply"),
+        status: "completed",
+        requestedAt: "2026-06-01T00:00:00.000Z",
+        startedAt: "2026-06-01T00:00:00.000Z",
+        completedAt: "2026-06-01T03:00:00.000Z",
+        assistantMessageId: MessageId.make("reply"),
+      },
+    }),
+  ];
+  const { items } = buildThreadListItems({
+    threads,
+    environmentId: null,
+    searchQuery: "",
+    now: NOW,
+    orderByMessage: true,
+  });
+  expect(items.map(({ thread, pinned }) => [thread.id, pinned])).toEqual([
+    ["reply", false],
+    ["sent", false],
+    ["pin", true],
+  ]);
+});
+
 describe("buildThreadListItems settled paging", () => {
   it("caps the settled tail at settledLimit and reports the hidden count", () => {
     const threads = [

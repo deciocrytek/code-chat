@@ -12,6 +12,7 @@ import { TextInputWrapper } from "expo-paste-input";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import type { NativeSyntheticEvent, ViewProps } from "react-native";
 import { Platform, StyleSheet } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
 
 import {
   composerChipSizeSuffix,
@@ -78,6 +79,7 @@ interface NativeComposerEditorProps extends ViewProps {
   readonly lineHeight: number;
   readonly contentInsetVertical: number;
   readonly singleLineCentered: boolean;
+  readonly caretHidden?: boolean;
   readonly editable: boolean;
   readonly readOnly: boolean;
   readonly scrollEnabled: boolean;
@@ -133,6 +135,9 @@ export function ComposerEditor({
   contentInsetVertical = 0,
   ...props
 }: ComposerEditorProps) {
+  const keyboardVisible = useKeyboardState(
+    (keyboard) => Platform.OS !== "android" || keyboard.isVisible,
+  );
   const messages = useMessages();
   const locale = useFormattingLocale();
   const nativeRef = useRef<NativeComposerEditorRef>(null);
@@ -359,6 +364,7 @@ export function ComposerEditor({
         }
         contentInsetVertical={contentInsetVertical}
         singleLineCentered={props.singleLineCentered ?? false}
+        caretHidden={Platform.OS === "android" ? !keyboardVisible : undefined}
         editable={props.editable ?? true}
         readOnly={props.readOnly ?? false}
         scrollEnabled={props.scrollEnabled ?? true}

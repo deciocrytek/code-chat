@@ -37,10 +37,17 @@ export function favoriteCatalogModels(
   if (favoriteKeys.size === 0) {
     return [];
   }
+  return availableCatalogModels(providerGroups, favoriteKeys);
+}
+
+export function availableCatalogModels(
+  providerGroups: ReadonlyArray<ProviderGroup>,
+  favoriteKeys?: ReadonlySet<string>,
+): ReadonlyArray<ModelOption> {
   return providerGroups.flatMap((group) =>
     group.models.filter(
       (model) =>
-        favoriteKeys.has(model.key) &&
+        (!favoriteKeys || favoriteKeys.has(model.key)) &&
         isCatalogModelVisible(model) &&
         !group.subProviders?.some(
           (subProvider) =>

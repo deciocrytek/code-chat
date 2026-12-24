@@ -30,11 +30,11 @@ import {
   Modal,
   Pressable,
   Text as NativeText,
-  TextInput,
   useWindowDimensions,
   View,
   type TextInputInstance,
 } from "react-native";
+import { TextInput } from "../../components/ui/TextInput";
 
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 

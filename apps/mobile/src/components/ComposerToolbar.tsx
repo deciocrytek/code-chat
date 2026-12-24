@@ -15,6 +15,8 @@ import {
 
 import Animated, { FadeIn, ReduceMotion, ZoomIn, useReducedMotion } from "react-native-reanimated";
 
+import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
+import { DEFAULT_MOBILE_THEME_ID } from "../lib/mobileTheme";
 import { cn } from "../lib/cn";
 import { useAndroidPressMotion } from "./ui/androidPressMotion";
 import { AppText as Text } from "./ui/AppText";
@@ -314,6 +316,8 @@ export function ComposerActionButton(props: {
 }) {
   const { scale, smallIconSize } = useAndroidControlSizing();
   const android = Platform.OS === "android";
+  const { themeId } = useAppearancePreferences();
+  const useBubbleColors = android && themeId !== DEFAULT_MOBILE_THEME_ID;
   const circleSize = Math.round((props.size === "large" ? 44 : android ? 36 : 30) * scale);
   const pressMotion = useAndroidPressMotion(0.84);
   const fadeIcon = props.disabled === true && props.variant !== "danger";
@@ -343,7 +347,7 @@ export function ComposerActionButton(props: {
             ? "bg-danger"
             : props.disabled
               ? "bg-foreground/12"
-              : android
+              : useBubbleColors
                 ? "bg-user-bubble"
                 : "bg-primary",
         )}
@@ -365,7 +369,7 @@ export function ComposerActionButton(props: {
                 ? "accent-danger-foreground"
                 : props.disabled
                   ? "accent-foreground"
-                  : android
+                  : useBubbleColors
                     ? "accent-user-bubble-foreground"
                     : "accent-primary-foreground"
             }

@@ -24,6 +24,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { ASSISTANT_CITATION_MAX_TEXT_LENGTH, type AssistantCitation } from "@t3tools/contracts";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
+import { ActivityStatus, ActivityStep } from "./ThreadActivity";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 import {
   ThreadMarkdownVideo,
@@ -219,7 +220,11 @@ import Animated, {
   FadeInDown,
   ReduceMotion,
   type SharedValue,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
@@ -505,6 +510,7 @@ export interface ThreadFeedProps {
   readonly footer?: ReactNode;
   readonly contentPresentation: ThreadContentPresentation;
   readonly latestRun: ThreadFeedLatestRun | null;
+  readonly needsInput?: boolean;
   readonly activeWorkStartedAt: string | null;
   readonly runlessWorkActive?: boolean;
   readonly listRef: RefObject<LegendListRef | null>;
@@ -2133,13 +2139,19 @@ function RunFoldButton({
   environmentId,
   threadId,
   onToggle,
+  onJumpToReply,
   rowSizing,
   iconColor,
+  failedRun,
+  needsInput,
 }: {
+  failedRun: boolean;
+  needsInput: boolean;
   entry: Extract<ThreadFeedEntry, { type: "run-fold" }>;
   environmentId: EnvironmentId;
   threadId: ThreadId;
   onToggle: (runId: RunId) => void;
+  onJumpToReply: (id: string) => void;
   rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
   iconColor: ColorValue;
 }) {
@@ -2166,6 +2178,74 @@ function RunFoldButton({
   }, [entry.expanded, anchorsKey, environmentId, threadId]);
   const error = anchorsKey && failed ? gt`Couldn't load work. Tap to retry.` : null;
   const loading = entry.expanded && anchorsKey !== "" && !failed;
+  if (Platform.OS === "android") {
+    if (error) {
+      return (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setFailed(false);
+            load();
+          }}
+          className="min-h-11 flex-1 justify-center"
+        >
+          <Text className="text-sm text-warning-foreground">{error}</Text>
+        </Pressable>
+      );
+    }
+    if (entry.thinking) {
+      const { replyId, duration } = entry.thinking;
+      const label = entry.expanded ? gt`Hide thinking` : gt`Show thinking`;
+      return (
+        <View className="min-w-0 flex-1 flex-row items-center">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityState={{ expanded: entry.expanded, busy: loading }}
+            onPress={() => onToggle(entry.runId)}
+            className="min-h-11 min-w-0 flex-1 flex-row items-center gap-1.5 pl-1 active:opacity-70"
+          >
+            <SymbolView
+              name="brain"
+              size={17}
+              tintColorClassName={entry.expanded ? "accent-violet-500" : "accent-icon-muted"}
+            />
+            <Text className="shrink font-t3-medium text-[15px] text-foreground-muted">{label}</Text>
+            <ThreadDisclosureChevron
+              expanded={entry.expanded}
+              collapsedDirection="right"
+              size={14}
+              tintColor={iconColor}
+            />
+          </Pressable>
+          {entry.expanded ? (
+            <>
+              <Text className="shrink text-xs tabular-nums text-foreground-muted">
+                {loading ? gt`Loading activity…` : duration}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Jump to reply`}
+                onPress={() => onJumpToReply(replyId)}
+                className="size-11 items-center justify-center active:opacity-70"
+              >
+                <SymbolView name="arrow.down" size={17} tintColor={iconColor} />
+              </Pressable>
+            </>
+          ) : null}
+        </View>
+      );
+    }
+    return (
+      <ActivityStatus
+        environmentId={environmentId}
+        since={entry.workingSince}
+        label={loading ? gt`Loading activity…` : entry.label}
+        failed={failedRun}
+        needsInput={needsInput}
+      />
+    );
+  }
   const toggle = () => {
     setFailed(false);
     if (error && entry.expanded) load();
@@ -2245,6 +2325,7 @@ function renderFeedEntry(
   > & {
     /** The fold row of the turn the worktree setup handed off to. */
     readonly setupFoldRowId: string | null;
+    readonly needsInput: boolean;
     readonly setupDetailsOpen: boolean;
     readonly onOpenSetupDetails: () => void;
     readonly pendingFoldMessageId: string | null;
@@ -2265,6 +2346,7 @@ function renderFeedEntry(
     readonly onToggleToolRow: (rowId: string, anchorKey: string, groupId?: string) => void;
     readonly onToggleUserMessage: (rowId: string, anchorKey: string) => void;
     readonly onToggleTurnFold: (runId: RunId) => void;
+    readonly onJumpToReply: (id: string) => void;
     readonly onPressPreview: (source: FilePreviewSource) => void;
     readonly onPlaybackStart: () => void;
     readonly markdownLinkHandlers: MarkdownLinkHandlers;
@@ -2333,8 +2415,9 @@ function renderFeedEntry(
   }
 
   if (entry.type === "run-fold") {
-    const active = !entry.expanded && entry.agents?.active;
-    const count = !entry.expanded && (active || entry.agents?.total);
+    const showAgents = Platform.OS === "android" || !entry.expanded;
+    const active = showAgents && entry.agents?.active;
+    const count = showAgents && (active || entry.agents?.total);
     const agentsLabel = entry.agentsOnly
       ? entry.label
       : !count
@@ -2347,8 +2430,18 @@ function renderFeedEntry(
               msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
             );
     return (
-      <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
-        {entry.agentsOnly ? null : entry.workingSince && !entry.agents ? (
+      <View
+        className={
+          Platform.OS === "android"
+            ? entry.thinking && entry.expanded
+              ? "mb-3 flex-row items-center border-b border-border-subtle"
+              : "flex-row items-center"
+            : "mb-1 flex-row items-center border-b border-border-subtle px-2"
+        }
+      >
+        {entry.agentsOnly ? null : Platform.OS !== "android" &&
+          entry.workingSince &&
+          !entry.agents ? (
           <View className="min-h-11 min-w-0 flex-1 flex-row items-center">
             <RunFoldWorking
               environmentId={props.environmentId}
@@ -2363,6 +2456,9 @@ function renderFeedEntry(
             environmentId={props.environmentId}
             threadId={props.threadId}
             onToggle={props.onToggleTurnFold}
+            onJumpToReply={props.onJumpToReply}
+            failedRun={props.failedRunIds.has(entry.runId)}
+            needsInput={props.needsInput && !!entry.workingSince}
             rowSizing={props.workRowSizing}
             iconColor={iconSubtleColor}
           />
@@ -2580,6 +2676,13 @@ function renderFeedEntry(
 
   if (entry.type === "message") {
     const { message } = entry;
+    if (entry.inlineSince) {
+      return (
+        <ActivityStep kind="update" createdAt={entry.createdAt} since={entry.inlineSince}>
+          {props.renderReasoning(message.text, { sourceId: message.id, copyThought: true })}
+        </ActivityStep>
+      );
+    }
     const isUser = message.role === "user";
     const presentation = resolveUserMessagePresentation(message);
     const styles = isUser ? markdownStyles.user : markdownStyles.assistant;
@@ -3171,6 +3274,7 @@ function renderFeedEntry(
   return (
     <ThreadWorkLog
       activities={entry.activities}
+      inlineSince={entry.inlineSince}
       continuesWorkLog={entry.continuesWorkLog}
       environmentId={props.environmentId}
       workspaceRoot={props.workspaceRoot}
@@ -3510,6 +3614,7 @@ function useThreadFeedPresentation(
       props.runlessWorkActive ?? false,
       feedCache,
       {
+        inlineActivity: Platform.OS === "android",
         hasSubagents: props.onOpenAgents !== undefined,
         environmentId: props.environmentId,
         childThreadInputs: props.childThreadInputs,
@@ -3545,12 +3650,79 @@ function feedContentEnd(state: ReturnType<LegendListRef["getState"]>): number | 
   return position === undefined ? undefined : position + state.sizeAtIndex(last);
 }
 
+type ThinkingMotion = {
+  readonly runId: RunId;
+  readonly replyId: string;
+  readonly phase: "folding" | "arrived";
+};
+
+function useThinkingMotion() {
+  const [finishing, setFinishing] = useState<ThinkingMotion | null>(null);
+  const progress = useSharedValue(0);
+  const stepStyle = useAnimatedStyle(() => ({
+    opacity: 1 - Math.min(1, progress.value),
+    transform: [{ translateY: -28 * progress.value }],
+  }));
+  const replyStyle = useAnimatedStyle(() => ({
+    opacity: progress.value / 2,
+    transform: [{ translateY: 26 * (2 - progress.value) }],
+  }));
+  const disclosureStyle = useAnimatedStyle(() => {
+    const shown = Math.max(0, progress.value - 1);
+    return { opacity: shown, transform: [{ translateY: 52 * (1 - shown) }] };
+  });
+
+  // Keep the virtualized steps mounted until the UI thread finishes their exit.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the native turn transition and interrupts it on a new turn or a tap
+  useLayoutEffect(() => {
+    if (!finishing) {
+      progress.set(0);
+      return;
+    }
+    const folding = finishing.phase === "folding";
+    const advance = () =>
+      setFinishing((current) => {
+        if (current !== finishing) return current;
+        return folding ? { ...current, phase: "arrived" } : null;
+      });
+    progress.set(
+      withTiming(
+        folding ? 1 : 2,
+        {
+          duration: folding ? 230 : 370,
+          easing: folding ? Easing.in(Easing.quad) : Easing.out(Easing.cubic),
+          reduceMotion: ReduceMotion.System,
+        },
+        (done) => {
+          if (done) scheduleOnRN(advance);
+        },
+      ),
+    );
+  }, [finishing, progress]);
+
+  const rowStyle = (row: GroupedThreadFeedRow) => {
+    if (!finishing) return undefined;
+    if (row.id === finishing.replyId) return replyStyle;
+    if (row.type === "run-fold" && row.runId === finishing.runId) return disclosureStyle;
+    if (
+      finishing.phase !== "folding" ||
+      (row.type !== "message" && row.type !== "activity-group") ||
+      !row.inlineSince
+    )
+      return undefined;
+    const runId = row.type === "message" ? row.message.runId : row.runId;
+    return runId === finishing.runId ? stepStyle : undefined;
+  };
+  return { finishing, setFinishing, rowStyle };
+}
+
 const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
 
 function DisclosureRow(props: {
   itemKey: string;
   index: number;
   layout: DisclosureLayout | null;
+  thinkingStyle: ReturnType<ReturnType<typeof useThinkingMotion>["rowStyle"]>;
   dimmed: boolean;
   children: ReactNode;
 }) {
@@ -3594,7 +3766,8 @@ function DisclosureRow(props: {
     <Animated.View
       collapsable={false}
       style={
-        layout
+        props.thinkingStyle ??
+        (layout
           ? {
               opacity: entering && !layout.playing ? 0 : props.dimmed ? 0.76 : 1,
               transform: [{ translateY: offset }],
@@ -3607,7 +3780,7 @@ function DisclosureRow(props: {
             }
           : props.dimmed
             ? SYNC_DIMMED_STYLE
-            : undefined
+            : undefined)
       }
     >
       {props.children}
@@ -3691,6 +3864,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const viewportWidth =
     settledPaneWidth !== null ? Math.round(settledPaneWidth) : measuredViewportWidth;
   const [viewportHeight, setViewportHeight] = useState(() => initialSplitViewport?.height ?? 0);
+  const { finishing, setFinishing, rowStyle } = useThinkingMotion();
   const [disclosureLayout, setDisclosureLayout] = useState<DisclosureLayout | null>(null);
   const disclosureMotionRef = useRef<DisclosureLayout | null>(null);
   const disclosureMotionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -4431,8 +4605,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     // Rows hold translated text, so a language switch has to invalidate them.
     locale,
     syncing: props.syncing,
+    needsInput: props.needsInput,
     setupDetailsOpen,
     disclosureLayout,
+    finishing,
     reduceMotion,
     onCiteAssistantText: props.onCiteAssistantText,
     formatMessageTime,
@@ -4538,7 +4714,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const [appendPendingTurn] = useState(createPendingTurnAppender);
   const presentedFeed = appendGuestPendingMessages(
     appendPendingTurn(
-      useThreadFeedPresentation(props, expandedTurnIds, expandedWorkGroups, revealedMessageId),
+      useThreadFeedPresentation(
+        props,
+        finishing?.phase === "folding"
+          ? new Set(expandedTurnIds).add(finishing.runId)
+          : expandedTurnIds,
+        expandedWorkGroups,
+        revealedMessageId,
+      ),
       { zen: props.toolCallVisibility === "zen" },
       m,
     ),
@@ -4900,12 +5083,27 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     const previous = previousLatestRun;
     if (latest && previous) {
       if (latest.runId !== previous.runId) {
+        if (finishing) setFinishing(null);
         if (expandedTurnIds.has(previous.runId)) {
           setInteractionState((current) => {
             const next = new Set(current.expandedTurnIds);
             next.delete(previous.runId);
             return { ...current, expandedTurnIds: next };
           });
+        }
+      } else if (
+        Platform.OS === "android" &&
+        !reduceMotion &&
+        !jumpReady &&
+        threadFeedRunIsUnsettled(previous) &&
+        unsettledTurnId === null &&
+        latest.status === "completed"
+      ) {
+        const fold = presentedFeed.find(
+          (row) => row.type === "run-fold" && row.runId === latest.runId,
+        );
+        if (fold?.type === "run-fold" && fold.thinking && !fold.expanded) {
+          setFinishing({ runId: latest.runId, replyId: fold.thinking.replyId, phase: "folding" });
         }
       } else if (previous.status === "running" && latest.status === "interrupted") {
         setInteractionState((current) => ({
@@ -5126,7 +5324,21 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     onToggleWorkRow(rowId, anchorKey);
   };
 
+  const onJumpToReply = (id: string) => {
+    const list = listRef.current;
+    const index = list?.getState().indexByKey(id);
+    if (list && index !== undefined) {
+      void list.scrollToIndex({
+        index,
+        viewPosition: 0,
+        viewOffset: anchorTopInset + CHAT_LIST_ANCHOR_OFFSET,
+        animated: !reduceMotion,
+      });
+    }
+  };
+
   const onToggleTurnFold = (runId: RunId) => {
+    if (finishing?.runId === runId) setFinishing(null);
     preserveDisclosurePosition(`run-fold:${runId}`);
     setInteractionState((current) => {
       const next = new Set(current.expandedTurnIds);
@@ -5163,14 +5375,20 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
     switch (entry.type) {
       case "run-fold":
-        if (entry.agents || entry.agentsOnly || entry.deferredWorkItemIds?.length) return undefined;
+        if (
+          Platform.OS === "android" ||
+          entry.agents ||
+          entry.agentsOnly ||
+          entry.deferredWorkItemIds?.length
+        )
+          return undefined;
         return resolveThreadFeedFixedItemSize(entry.type);
       case "work-toggle":
         return entry.thought ? undefined : WORK_GROUP_TOGGLE_HEIGHT;
       case "thinking":
         return WORK_GROUP_TOGGLE_HEIGHT;
       case "activity-group":
-        if (entry.activities[0]?.projectedItem.item.type === "subagent") {
+        if (entry.inlineSince || entry.activities[0]?.projectedItem.item.type === "subagent") {
           return undefined;
         }
         if (isContextCompactionActivityGroup(entry) || isContextHandoffActivityGroup(entry)) {
@@ -5268,6 +5486,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       itemKey={info.item.id}
       index={info.index}
       layout={disclosureLayout}
+      thinkingStyle={rowStyle(info.item)}
       // Messages waiting to send are this device's own, so they stay clear.
       dimmed={
         props.syncing === true &&
@@ -5310,6 +5529,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             environmentId: props.environmentId,
             dispatchingMessageId: props.dispatchingMessageId,
             pendingFoldMessageId,
+            needsInput: props.needsInput === true,
             setupFoldRowId,
             worktreeSetup: props.worktreeSetup,
             setupDetailsOpen,
@@ -5335,6 +5555,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onToggleToolRow,
             onToggleUserMessage,
             onToggleTurnFold,
+            onJumpToReply,
             onPressPreview,
             onPlaybackStart: onInlinePlaybackStart,
             markdownLinkHandlers,

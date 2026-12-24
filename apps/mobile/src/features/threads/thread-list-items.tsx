@@ -1,6 +1,5 @@
 import { InboxPreview } from "./InboxPreview";
 import { relativeTime } from "../../lib/time";
-import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { inboxLayout } from "./thread-row-layout";
 import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
@@ -144,6 +143,7 @@ import {
   resolveThreadListSnoozeGateExpiryMs,
   resolveThreadListSnoozeMenuSelection,
   resolveThreadListSnoozePresets,
+  inboxMessageTime,
   threadHasUnseenCompletion,
   resolveThreadListRowStatus,
   resolveThreadListStatus,
@@ -1483,12 +1483,18 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             },
           )}`
         : null;
+  const inbox = !props.outline && rowLayout === inboxLayout;
+  const unreadChat = inbox && isUnread && !pendingSync;
   const baseAccessibilityLabel = threadListRowAccessibilityLabel(
     {
       title: thread.title,
       variant,
       woke: !pendingSync && showsWoke,
-      statusLabel: pendingSync ? undefined : (statusLabel?.label ?? undefined),
+      statusLabel: unreadChat
+        ? gt`Unread`
+        : pendingSync
+          ? undefined
+          : (statusLabel?.label ?? undefined),
       timeLabel,
       snoozeWakeLabel: snoozedRow && !pendingSync ? snoozeWakeLabelText : undefined,
       providerNameLabel,
@@ -2276,7 +2282,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     </View>
   ) : null;
 
-  const inbox = !props.outline && rowLayout === inboxLayout;
   const cardContent = inbox ? (
     <View className="min-h-[52px] flex-row items-center gap-3">
       {replacesProjectIcon ? (
@@ -2305,7 +2310,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         <View className="flex-row items-center gap-2">
           <Text
             className={cn(
-              "min-w-0 flex-1 text-base font-t3-semibold",
+              "min-w-0 flex-1 text-base",
+              unreadChat ? "font-t3-bold" : "font-t3-semibold",
               selected
                 ? selectedThreadRowColors.foregroundClassName
                 : rowAppearance.foregroundClassName,
@@ -2314,17 +2320,15 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           >
             {thread.title}
           </Text>
-          {isUnread && !pendingSync && !showsWoke ? (
-            <>
-              <Text className="text-xs text-primary">
-                {relativeTime(
-                  resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
-                  undefined,
-                  m,
-                )}
-              </Text>
-              <View className="size-2 rounded-full bg-primary" />
-            </>
+          {unreadChat && !showsWoke ? (
+            <Text
+              className={cn(
+                "text-xs font-t3-semibold",
+                selected ? selectedThreadRowColors.foregroundClassName : "text-foreground",
+              )}
+            >
+              {relativeTime(inboxMessageTime(thread), undefined, m)}
+            </Text>
           ) : (
             (statusNode ?? (
               <Text className={cn("text-xs", rowItemContent.tone.time)}>{timeLabel}</Text>
@@ -2340,11 +2344,33 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           />
         ) : (
           <View className="flex-row items-center gap-2">
+            {unreadChat ? (
+              <View
+                className={cn(
+                  "rounded-full px-2 py-0.5",
+                  selected ? "bg-thread-selected-foreground" : "bg-primary",
+                )}
+              >
+                <Text
+                  className={cn(
+                    "text-xs font-t3-bold",
+                    selected ? "text-thread-selected" : "text-primary-foreground",
+                  )}
+                >
+                  {gt`Unread`}
+                </Text>
+              </View>
+            ) : null}
             <Text
               numberOfLines={1}
               className={cn(
                 "min-w-0 flex-1 text-sm",
-                showsError ? "text-danger-foreground" : rowItemContent.tone.text,
+                unreadChat && "font-t3-medium",
+                showsError
+                  ? "text-danger-foreground"
+                  : unreadChat
+                    ? titleColor
+                    : rowItemContent.tone.text,
               )}
             >
               {showsError ? (
