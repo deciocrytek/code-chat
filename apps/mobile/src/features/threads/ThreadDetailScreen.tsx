@@ -11,7 +11,7 @@ import {
 import { AsyncResult, Atom } from "effect/reactivity";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
-import { mobilePreferencesAtom } from "../../state/preferences";
+import { mobilePreferencesAtom, toolCallVisibilityFromPreferences } from "../../state/preferences";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import { createThreadVisitTracker } from "@t3tools/client-runtime/state/thread-visits";
 import {
@@ -568,9 +568,9 @@ function ThreadDetailBody(
     useAtomValue(threadComposerErrorsAtom)[selectedThreadKey]?.message ?? null,
   );
   const preferences = useAtomValue(mobilePreferencesAtom);
-  const toolCallVisibility = AsyncResult.isSuccess(preferences)
-    ? (preferences.value.toolCallVisibility ?? "showAll")
-    : "showAll";
+  const toolCallVisibility = toolCallVisibilityFromPreferences(
+    AsyncResult.isSuccess(preferences) ? preferences.value : undefined,
+  );
   const openAtLastUserMessage = AsyncResult.isSuccess(preferences)
     ? preferences.value.openThreadsAtLastUserMessage === true
     : false;

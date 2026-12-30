@@ -1,6 +1,7 @@
 import { createRuntimeCommand } from "@t3tools/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import { Platform } from "react-native";
 
 import * as MobilePreferences from "../persistence/mobile-preferences";
 import * as Runtime from "../lib/runtime";
@@ -129,6 +130,12 @@ export const usageLimitsShowUsedAtom = Atom.make((get): boolean | null => {
   if (!AsyncResult.isSuccess(preferences) || preferences.waiting) return null;
   return preferences.value.usageLimitsShowUsed === true;
 });
+
+export function toolCallVisibilityFromPreferences(
+  preferences: MobilePreferences.Preferences | undefined,
+) {
+  return preferences?.toolCallVisibility ?? (Platform.OS === "android" ? "hideAll" : "showAll");
+}
 
 export function resizeImageAttachmentsFromPreferences(
   preferences: MobilePreferences.Preferences | undefined,

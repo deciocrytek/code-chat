@@ -12352,6 +12352,7 @@
   "81ac12f0b3713148": "terminal",
   "88798c2afff03782": "mathe",
   "0d2a58ed73700173": "tool-aufrufe im chat",
+  "65dfcb1bff6e3984": "tool-aufrufe anzeigen",
   "7331944dae58b32c": "tool-aufrufe ausblenden",
   "fd51ab16d2e59566": "befehle bearbeitungen suchen",
   "e80fbd234b8cb902": "arbeitsprotokoll",
@@ -14506,5 +14507,13 @@
     "Halte eine freie Stelle auf deinem Startbildschirm gedrückt, tippe auf „Widgets“ und füge „Custom Widget“ von T3 Code hinzu. Wähle dann „",
     ["title"],
     "“."
-  ]
+  ],
+  "a400c4040bb2a105": "Freigabe",
+  "737aab20b0e87c50": "Komprimierung",
+  "5fd3e9d8430ef53c": "Eingereiht",
+  "a9e031c872daac6b": "Abschluss…",
+  "56391a1b6cf491de": "Bearbeitung",
+  "d87e7a2bb3c542f4": "Testlauf",
+  "2d84f2abd5fe5225": "Plan bereit",
+  "958b3266afb45674": "Fertig"
 }

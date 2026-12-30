@@ -179,37 +179,41 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
       actions={menuActionsFromAppBarItems(titleMenu)}
       onPressAction={({ nativeEvent }) => selectMenuItem(titleMenu, nativeEvent.event)}
     >
-      <View className="flex-row items-center gap-1">
-        <AppText
-          textRole={inFloatingHeader ? undefined : "headline"}
-          numberOfLines={1}
-          className={
-            inFloatingHeader
-              ? "shrink text-[16px] font-t3-semibold leading-[21px] text-header-foreground"
-              : "shrink font-t3-medium text-header-foreground"
-          }
-        >
-          {props.title}
-        </AppText>
-        <SymbolView name="chevron.down" size={12} tintColorClassName="accent-icon-muted" />
-      </View>
-      {props.subtitle ? (
-        <AppText
-          textRole={inFloatingHeader ? undefined : "label"}
-          numberOfLines={1}
-          className={
-            inFloatingHeader
-              ? props.subtitleAccent
-                ? "text-[12px] leading-[15px] text-primary-text"
-                : "text-[12px] leading-[15px] text-foreground-muted"
-              : props.subtitleAccent
-                ? "text-primary-text"
-                : "text-foreground-muted"
-          }
-        >
-          {props.subtitle}
-        </AppText>
-      ) : null}
+      {props.titleContent ?? (
+        <>
+          <View className="flex-row items-center gap-1">
+            <AppText
+              textRole={inFloatingHeader ? undefined : "headline"}
+              numberOfLines={1}
+              className={
+                inFloatingHeader
+                  ? "shrink text-[16px] font-t3-semibold leading-[21px] text-header-foreground"
+                  : "shrink font-t3-medium text-header-foreground"
+              }
+            >
+              {props.title}
+            </AppText>
+            <SymbolView name="chevron.down" size={12} tintColorClassName="accent-icon-muted" />
+          </View>
+          {props.subtitle ? (
+            <AppText
+              textRole={inFloatingHeader ? undefined : "label"}
+              numberOfLines={1}
+              className={
+                inFloatingHeader
+                  ? props.subtitleAccent
+                    ? "text-[12px] leading-[15px] text-primary-text"
+                    : "text-[12px] leading-[15px] text-foreground-muted"
+                  : props.subtitleAccent
+                    ? "text-primary-text"
+                    : "text-foreground-muted"
+              }
+            >
+              {props.subtitle}
+            </AppText>
+          ) : null}
+        </>
+      )}
     </AndroidAnchoredMenu>
   ) : (
     props.titleContent
@@ -222,21 +226,23 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
           icon: "ellipsis" as const,
           status: undefined,
           items: [
-            ...threadMenus.map((menu, index) => ({
-              id: `thread-tools-${index}`,
-              title: menu.title,
-              icon: typeof menu.icon === "string" ? menu.icon : menu.icon.android,
-              items: menu.items,
-            })),
             ...(props.actions ?? [])
               .filter((action) => action.overflowOnly)
               .map((action, index) => ({
                 id: `thread-action-${index}`,
                 title: action.accessibilityLabel,
                 subtitle: action.subtitle,
+                icon: typeof action.icon === "string" ? action.icon : action.icon.android,
+                selected: action.selected,
                 disabled: action.disabled,
                 onPress: action.onPress,
               })),
+            ...threadMenus.map((menu, index) => ({
+              id: `thread-tools-${index}`,
+              title: menu.title,
+              icon: typeof menu.icon === "string" ? menu.icon : menu.icon.android,
+              items: menu.items,
+            })),
           ],
         },
       ]
@@ -282,7 +288,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
       title={props.title}
       titleContent={
         inFloatingHeader && props.titleAvatar && titleContent ? (
-          <View className="min-w-0 flex-row items-center gap-2.5">
+          <View className="min-w-0 flex-row items-center gap-[12px]">
             {props.titleAvatar}
             <View className="min-w-0 flex-1">{titleContent}</View>
           </View>

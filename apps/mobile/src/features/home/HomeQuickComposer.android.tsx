@@ -2,16 +2,16 @@ import { AsyncResult } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
 import { TextInputWrapper } from "expo-paste-input";
 import { useGT, useMessages } from "gt-react-native";
-import { use, useMemo, useRef, useState } from "react";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import {
   Keyboard,
   useWindowDimensions,
   Pressable,
   ScrollView,
+  TextInput,
   type TextInputInstance,
   View,
 } from "react-native";
-import { TextInput } from "../../components/ui/TextInput";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { SwipeChoice } from "../threads/SwipeChoice";
 
@@ -131,6 +131,13 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
   const draft = useComposerDraft(HOME_QUICK_CHAT_DRAFT_KEY);
   const readResetGeneration = useComposerDraftResetGeneration(HOME_QUICK_CHAT_DRAFT_KEY);
   const inputRef = useRef<TextInputInstance>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Android keeps focus after the keyboard closes
+  useEffect(() => {
+    const subscription = Keyboard.addListener("keyboardDidHide", () => {
+      if (inputRef.current?.isFocused()) inputRef.current.blur();
+    });
+    return () => subscription.remove();
+  }, []);
   const [expanded, setExpanded] = useState(false);
   const [selectedProject, setSelectedProject] = useState<EnvironmentProject | null>(null);
   const [selectedModelOverride, setSelectedModelOverride] = useState<ModelSelection | null>(null);
@@ -687,6 +694,7 @@ export function HomeQuickComposer(props: HomeQuickComposerProps) {
                   }}
                   multiline
                   editable={!submitting}
+                  cursorColor={colors["--color-foreground"]}
                   placeholder={gt`Start a new chat`}
                   placeholderTextColor={colors["--color-foreground-muted"]}
                   accessibilityLabel={gt`Quick chat`}

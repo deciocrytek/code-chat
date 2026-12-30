@@ -8,7 +8,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 
-function elapsed(since: string, now: number) {
+export function elapsed(since: string, now: number) {
   const seconds = Math.max(0, Math.floor((now - Date.parse(since)) / 1000)) || 0;
   const minutes = Math.floor(seconds / 60);
   const prefix =

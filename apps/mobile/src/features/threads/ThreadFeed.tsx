@@ -1,3 +1,4 @@
+import { ANDROID_HEADER_FADE_HEIGHT } from "../../components/ui/AndroidFloatingHeaderContext";
 import { SentBubbleShell } from "./SentBubbleShell";
 import { useAndroidPressMotion } from "../../components/ui/androidPressMotion";
 import { useAtomValue } from "@effect/atom-react";
@@ -490,7 +491,7 @@ export interface ThreadFeedProps {
   readonly onOpenAgents?: (() => void) | undefined;
   /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
   readonly syncing?: boolean;
-  readonly toolCallVisibility?: ToolCallVisibility;
+  readonly toolCallVisibility: ToolCallVisibility;
   readonly windowsHost?: boolean;
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
   readonly preparingWorktree?: boolean;
@@ -3618,7 +3619,7 @@ function useThreadFeedPresentation(
         hasSubagents: props.onOpenAgents !== undefined,
         environmentId: props.environmentId,
         childThreadInputs: props.childThreadInputs,
-        toolCallVisibility: props.toolCallVisibility ?? "showAll",
+        toolCallVisibility: props.toolCallVisibility,
         revealedMessageId,
         windowsHost: props.windowsHost ?? false,
       },
@@ -3984,7 +3985,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const topContentInset = usesNativeAutomaticInsets
     ? 0
     : Platform.OS === "android"
-      ? barInset + 10
+      ? barInset + ANDROID_HEADER_FADE_HEIGHT
       : columnTopInset;
   const anchorTopInset = usesNativeAutomaticInsets ? barInset : topContentInset;
 

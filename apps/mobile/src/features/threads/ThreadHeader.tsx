@@ -28,7 +28,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { AppBar } from "../../components/ui/AppBar";
+import { ThreadAppBar, type ThreadHeaderActivity } from "./ThreadAppBar";
 import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 import {
   useAdaptiveWorkspaceLayout,
@@ -45,6 +45,7 @@ import {
 export function ThreadHeader(props: {
   readonly thread?: EnvironmentThreadShell;
   readonly title: string;
+  readonly activity?: ThreadHeaderActivity;
   readonly project?: EnvironmentProject | null;
   readonly subtitle: string;
   readonly subtitleAccent?: boolean;
@@ -126,6 +127,7 @@ export function ThreadHeader(props: {
     actions.push({
       accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
       icon: "folder",
+      overflowOnly: true,
       selected: filesVisible,
       disabled: !props.gitControls.canOpenFiles,
       separateBackground: false,
@@ -159,7 +161,10 @@ export function ThreadHeader(props: {
   const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
 
   const bar = (
-    <AppBar
+    <ThreadAppBar
+      environmentId={environmentId}
+      projectTitle={props.project?.title}
+      activity={props.activity}
       title={props.title}
       titleAvatar={
         props.project ? (
@@ -169,7 +174,7 @@ export function ThreadHeader(props: {
             faviconPath={props.project.faviconPath}
             projectIcon={props.project.projectIcon}
             workspaceRoot={props.project.workspaceRoot}
-            size={38}
+            size={36}
           />
         ) : null
       }

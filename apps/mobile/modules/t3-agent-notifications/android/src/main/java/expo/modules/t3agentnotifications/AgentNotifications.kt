@@ -96,11 +96,22 @@ object AgentNotifications {
       .forEach { manager.cancel(it.tag, it.id) }
   }
 
-  @Volatile private var threadOnScreen: String? = null
+  private var threadOnScreen: String? = null
   @Volatile private var backgroundPausedForSession: Boolean = false
 
-  fun setThreadOnScreen(path: String?) {
+  @Synchronized
+  fun setThreadOnScreen(context: Context, path: String?) {
+    if (threadOnScreen == path) return
     threadOnScreen = path
+    if (ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+      dismissVisibleThreadAlert(context)
+    }
+  }
+
+  @Synchronized
+  fun dismissVisibleThreadAlert(context: Context) {
+    val path = threadOnScreen ?: return
+    manager(context).cancel("$ALERT_THREAD_TAG$path", 0)
   }
 
   /**
@@ -315,10 +326,11 @@ object AgentNotifications {
     // Grouped alerts list up to five 120-character thread titles.
     val body = data["alert_body"].orEmpty().take(608)
     val threadGroup = data["alert_group"]?.takeIf { it.isNotBlank() }
-    // alert_id is unique per turn; keying on the thread makes its next alert replace this one.
-    // The tag carries the whole group, since distinct groups can share a String hash.
-    val tag = threadGroup?.let { "$ALERT_THREAD_TAG$it" } ?: ALERT_TAG
-    val id = if (threadGroup != null) 0 else alertId.hashCode()
+    // Local and relay alerts use different group keys but share the same full thread path.
+    val path = data["alert_path"]?.takeIf { it.startsWith("/threads/") }
+    val key = path ?: threadGroup
+    val tag = key?.let { "$ALERT_THREAD_TAG$it" } ?: ALERT_TAG
+    val id = if (key != null) 0 else alertId.hashCode()
     val group = threadGroup ?: ALERT_TAG
     val notification = base(context, ALERT_CHANNEL)
       .setContentTitle(title).setContentText(body)

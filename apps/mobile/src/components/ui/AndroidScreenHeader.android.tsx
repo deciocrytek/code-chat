@@ -57,7 +57,7 @@ export function AndroidScreenHeader(props: {
   const titleTypography = useScaledTextRole("title");
   const subtitleTypography = useScaledTextRole("label");
   const inFormSheet = use(RoutedFormSheetContext);
-  const { paddingTop, paddingBottom } = useToolbarLayout(props.embedded || inFormSheet);
+  const { height, paddingTop, paddingBottom } = useToolbarLayout(props.embedded || inFormSheet);
   const [headerWidth, setHeaderWidth] = useState(0);
   const { visibleActions, overflowActions } = splitAndroidHeaderActions(
     props.actions ?? [],
@@ -72,14 +72,15 @@ export function AndroidScreenHeader(props: {
         pointerEvents="box-none"
         onLayout={(event) => setHeaderWidth(event.nativeEvent.layout.width)}
         style={{
-          paddingTop: paddingTop + 4,
-          paddingBottom: paddingBottom + 6,
-          backgroundColor: colors["--color-screen"],
-          borderBottomWidth: 1,
-          borderBottomColor: colors["--color-header-border"],
+          paddingTop,
+          paddingBottom,
         }}
       >
-        <View pointerEvents="box-none" className="flex-row items-center gap-1 px-1">
+        <View
+          pointerEvents="box-none"
+          className="flex-row items-center px-1"
+          style={{ minHeight: height }}
+        >
           {props.onBack || props.leading ? (
             <View
               collapsable={false}
@@ -88,8 +89,7 @@ export function AndroidScreenHeader(props: {
               {props.onBack ? (
                 <IconButton
                   accessibilityLabel={gt`Navigate up`}
-                  icon="chevron.left"
-                  iconScale={0.88}
+                  icon="arrow.left"
                   tintColorClassName="accent-header-foreground"
                   onPress={props.onBack}
                 />
@@ -98,10 +98,7 @@ export function AndroidScreenHeader(props: {
             </View>
           ) : null}
 
-          <View
-            collapsable={false}
-            className="h-[48px] min-w-0 flex-1 justify-center overflow-hidden px-1"
-          >
+          <View collapsable={false} className="min-w-0 flex-1 justify-center overflow-hidden px-1">
             {props.titleContent ? (
               props.titleContent
             ) : (

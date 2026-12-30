@@ -74,11 +74,9 @@ function normalizeThreadDeepLink(value: string): string | null {
 }
 
 export function threadDeepLinkOnScreen(pathname: string): string | null {
-  const match = /^\/threads\/([^/]+)\/([^/]+)(?:\/|$)/.exec(pathname);
-  if (!match?.[1] || !match[2]) {
-    return null;
-  }
-  return `/threads/${match[1]}/${match[2]}`;
+  // React Navigation leaves characters such as the colon in mcp: IDs unescaped.
+  const match = /^\/threads\/[^/?#]+\/[^/?#]+/.exec(pathname);
+  return match ? normalizeThreadDeepLink(match[0]) : null;
 }
 
 export function extractAgentNotificationDeepLink(response: unknown): string | null {

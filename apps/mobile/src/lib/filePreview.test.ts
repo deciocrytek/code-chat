@@ -640,6 +640,7 @@ describe("ThreadFeed previews", () => {
             detailRef: null,
             threadTitle: "preview",
             workspaceRoot: "/repo",
+            toolCallVisibility: "showAll",
             feed: [
               {
                 type: "message",

@@ -6,7 +6,11 @@ import { View } from "react-native";
 
 import { AppText as Text } from "../../../../components/ui/AppText";
 import { ListChoiceRow } from "../../../../components/ui/ListChoiceRow";
-import { mobilePreferencesAtom, saveMobilePreferences } from "../../../../state/preferences";
+import {
+  mobilePreferencesAtom,
+  saveMobilePreferences,
+  toolCallVisibilityFromPreferences,
+} from "../../../../state/preferences";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import { SettingsSection } from "../../components/SettingsSection";
 
@@ -26,7 +30,7 @@ export function ToolCallsAppearanceSection() {
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const selected = AsyncResult.isSuccess(preferences)
-    ? (preferences.value.toolCallVisibility ?? "showAll")
+    ? toolCallVisibilityFromPreferences(preferences.value)
     : null;
 
   return (

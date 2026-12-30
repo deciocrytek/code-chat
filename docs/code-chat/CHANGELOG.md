@@ -2,6 +2,43 @@
 
 All notable changes to the personal Android **Code Chat** fork (`com.decio.codechat`) on top of upstream `pingdotgg/t3code`.
 
+## [2.6.51] - 2026-12-26
+
+### Changed
+
+- Android chats hide tool calls by default while keeping progress updates and thinking summaries visible. To see commands, edits and searches again, choose **Settings → Appearance → Tool calls in chat → Show all**. Existing choices are preserved.
+
+## [2.6.50] - 2026-12-25
+
+### Changed
+
+- The “Start a new chat” box on the home screen uses a blinking cursor that matches the text color. Dismissing the Android keyboard hides the cursor and keeps your draft.
+
+## [2.6.49] - 2026-12-24
+
+### Changed
+
+- Messages now fade behind the Android chat header toward the status bar. Android 12 and newer also soften the text behind the controls with a light blur. The project ring and timer carry the run color.
+
+## [2.6.48] - 2026-12-24
+
+### Changed
+
+- Shortened the fade under the Android chat header from 52 dp to 12 dp so more of the first line stays readable while scrolling.
+
+## [2.6.47] - 2026-12-24
+
+### Changed
+
+- The Android chat header shows the project logo, live activity and elapsed time in light and dark mode. After a successful run, **Complete** and the final time appear for three seconds before the machine name returns.
+- Messages fade as they scroll under the header. Open files from the three-dot menu.
+
+## [2.6.46] - 2026-12-24
+
+### Changed
+
+- Opening a chat or returning to it from the background clears its Android notification. Alerts for other chats stay in the notification shade.
+
 ## [2.6.45] - 2026-12-24
 
 ### Changed

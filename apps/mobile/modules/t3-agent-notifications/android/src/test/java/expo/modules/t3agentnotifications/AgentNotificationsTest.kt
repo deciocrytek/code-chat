@@ -48,7 +48,7 @@ abstract class AgentNotificationsFixture {
     )
     AgentNotifications.clear(context)
     AgentNotifications.configure(context, "device", "user", "t3code-dev", true)
-    AgentNotifications.setThreadOnScreen("/threads/environment/thread")
+    AgentNotifications.setThreadOnScreen(context, "/threads/environment/thread")
   }
 
   protected fun update(alertId: String, active: Boolean) = mapOf(
@@ -100,7 +100,7 @@ class AgentNotificationsTest : AgentNotificationsFixture() {
   @Test
   fun foregroundAlertsForThreadsThatAreNotOnScreen() {
     lifecycle.currentState = Lifecycle.State.RESUMED
-    AgentNotifications.setThreadOnScreen("/threads/environment/other")
+    AgentNotifications.setThreadOnScreen(context, "/threads/environment/other")
     AgentNotifications.receive(context, update("elsewhere", false))
     assertTrue(manager.activeNotifications.single().tag.startsWith("t3-agent-alert"))
   }
@@ -138,18 +138,28 @@ class AgentNotificationsTest : AgentNotificationsFixture() {
   }
 
   @Test
-  fun returningToForegroundSuppressesNewAlertsWithoutRemovingPreviousOnes() {
+  fun resumingTheSameThreadClearsItsBackgroundAlertAndSuppressesNewAlerts() {
     AgentNotifications.receive(context, update("background-completion", false))
+    assertEquals(1, manager.activeNotifications.size)
     lifecycle.currentState = Lifecycle.State.RESUMED
+    AgentNotifications.dismissVisibleThreadAlert(context)
+    AgentNotifications.receive(context, update("foreground-completion", false))
+    assertTrue(manager.activeNotifications.isEmpty())
+  }
 
-    AgentNotifications.receive(
-      context,
-      update("foreground-completion", false) + ("alert_body" to "Suppressed in foreground")
-    )
-
-    val alert = manager.activeNotifications.single().notification
-    val text = alert.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
-    assertEquals("Done: Test project", text)
+  @Test
+  fun openingAThreadClearsOnlyItsAlertAcrossEnvironments() {
+    AgentNotifications.setThreadOnScreen(context, null)
+    lifecycle.currentState = Lifecycle.State.RESUMED
+    for (environment in listOf("first", "second")) {
+      AgentNotifications.postLocalAlert(
+        context, "t3code-dev", "done:$environment", "Same title", "Done",
+        "/threads/$environment/thread", "$environment:thread"
+      )
+    }
+    assertEquals(2, manager.activeNotifications.size)
+    AgentNotifications.setThreadOnScreen(context, "/threads/first/thread")
+    assertEquals("second:thread", manager.activeNotifications.single().notification.group)
   }
 
   @Test

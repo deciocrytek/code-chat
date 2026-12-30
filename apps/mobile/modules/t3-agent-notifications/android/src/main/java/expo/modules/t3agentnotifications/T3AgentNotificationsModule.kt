@@ -8,6 +8,8 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 class T3AgentNotificationsModule : Module() {
+  private var openingLink = false
+
   override fun definition() = ModuleDefinition {
     Name("T3AgentNotifications")
 
@@ -31,7 +33,19 @@ class T3AgentNotificationsModule : Module() {
     }
 
     Function("setThreadOnScreen") { path: String? ->
-      AgentNotifications.setThreadOnScreen(path)
+      appContext.reactContext?.let { AgentNotifications.setThreadOnScreen(it, path) }
+    }
+
+    OnNewIntent { intent ->
+      openingLink = intent.action == Intent.ACTION_VIEW
+    }
+
+    OnActivityEntersForeground {
+      // A notification tap may resume the previous chat before navigation handles the link.
+      if (!openingLink) {
+        appContext.reactContext?.let { AgentNotifications.dismissVisibleThreadAlert(it) }
+      }
+      openingLink = false
     }
 
     Function("postLocalAlert") {

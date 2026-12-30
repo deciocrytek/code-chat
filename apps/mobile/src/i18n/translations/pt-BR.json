@@ -12311,6 +12311,7 @@
   "81ac12f0b3713148": "terminal",
   "88798c2afff03782": "matemática",
   "0d2a58ed73700173": "chamadas de ferramentas no chat",
+  "65dfcb1bff6e3984": "mostrar chamadas de ferramentas",
   "7331944dae58b32c": "ocultar chamadas de ferramentas",
   "fd51ab16d2e59566": "comandos edições pesquisas",
   "e80fbd234b8cb902": "registro de trabalho",
@@ -14453,5 +14454,13 @@
     "Toque e segure um espaço vazio da tela inicial, toque em Widgets e adicione o Custom Widget do T3 Code. Depois, escolha “",
     ["title"],
     "”."
-  ]
+  ],
+  "a400c4040bb2a105": "Aprovação",
+  "737aab20b0e87c50": "Compactando",
+  "5fd3e9d8430ef53c": "Na fila",
+  "a9e031c872daac6b": "Finalizando…",
+  "56391a1b6cf491de": "Editando",
+  "d87e7a2bb3c542f4": "Testando",
+  "2d84f2abd5fe5225": "Plano pronto",
+  "958b3266afb45674": "Concluído"
 }

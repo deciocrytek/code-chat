@@ -12218,6 +12218,7 @@
   "81ac12f0b3713148": "terminal",
   "88798c2afff03782": "matematik",
   "0d2a58ed73700173": "verktygsanrop i chatten",
+  "65dfcb1bff6e3984": "visa verktygsanrop",
   "7331944dae58b32c": "dölj verktygsanrop",
   "fd51ab16d2e59566": "kommandon redigeringar sökningar",
   "e80fbd234b8cb902": "arbetslogg",
@@ -14322,5 +14323,13 @@
     "Håll fingret på en tom plats på hemskärmen, tryck på Widgetar och lägg till Custom Widget från T3 Code. Välj sedan ”",
     ["title"],
     "”."
-  ]
+  ],
+  "a400c4040bb2a105": "Godkännande",
+  "737aab20b0e87c50": "Komprimerar",
+  "5fd3e9d8430ef53c": "I kö",
+  "a9e031c872daac6b": "Slutför…",
+  "56391a1b6cf491de": "Redigerar",
+  "d87e7a2bb3c542f4": "Testar",
+  "2d84f2abd5fe5225": "Plan klar",
+  "958b3266afb45674": "Klart"
 }

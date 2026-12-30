@@ -9,6 +9,7 @@ import { consumeLastAgentNotificationResponse } from "./notificationResponseCons
 import {
   extractAgentNotificationDeepLink,
   routeAgentNotificationResponseOnce,
+  threadDeepLinkOnScreen,
 } from "./notificationPayload";
 
 const readyQueue = vi.hoisted(() => [] as Array<() => void>);
@@ -69,6 +70,13 @@ describe("extractAgentNotificationDeepLink", () => {
         }),
       ),
     ).toBe("/threads/env%201/thread%2F2");
+  });
+
+  it("matches the visible route to the encoded notification for an MCP thread", () => {
+    const link = extractAgentNotificationDeepLink(
+      responseWithData({ environmentId: "env", threadId: "mcp:123" }),
+    );
+    expect(threadDeepLinkOnScreen("/threads/env/mcp:123?focus=latest")).toBe(link);
   });
 
   it("ignores malformed or external links", () => {

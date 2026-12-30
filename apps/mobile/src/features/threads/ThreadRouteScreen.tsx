@@ -1588,6 +1588,21 @@ function ThreadRouteContent(
             <ThreadRouteHeader
               {...(selectedThreadListed ? { thread: selectedThread } : {})}
               title={selectedThread.title}
+              activity={{
+                connected: routeConnectionState === "connected",
+                connectionLabel: threadStatusLabel,
+                run: composer.selectedThreadDetailBehindShell
+                  ? selectedThread.latestRun
+                  : composer.selectedThreadActivityRun,
+                startedAt: composer.activeWorkStartedAt,
+                lastItem: selectedThreadDetail?.visibleTurnItems.at(-1)?.item,
+                approval:
+                  Boolean(requests.activePendingApproval) || selectedThread.hasPendingApprovals,
+                input:
+                  Boolean(requests.activePendingUserInput) || selectedThread.hasPendingUserInput,
+                plan: selectedThread.hasActionableProposedPlan,
+                compacting: composer.isCompacting,
+              }}
               project={selectedThreadProject}
               statusLabel={threadStatusLabel}
               statusAccent={syncingMessages}

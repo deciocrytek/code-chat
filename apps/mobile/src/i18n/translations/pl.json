@@ -13339,6 +13339,7 @@
   "81ac12f0b3713148": "terminal",
   "88798c2afff03782": "matematyka",
   "0d2a58ed73700173": "wywołania narzędzi w czacie",
+  "65dfcb1bff6e3984": "pokaż wywołania narzędzi",
   "7331944dae58b32c": "ukryj wywołania narzędzi",
   "fd51ab16d2e59566": "polecenia edycje wyszukiwania",
   "e80fbd234b8cb902": "dziennik pracy",
@@ -15583,5 +15584,13 @@
     "Przytrzymaj puste miejsce na ekranie głównym, stuknij Widżety i dodaj Custom Widget z T3 Code. Następnie wybierz „",
     ["title"],
     "”."
-  ]
+  ],
+  "a400c4040bb2a105": "Zatwierdzenie",
+  "737aab20b0e87c50": "Kompaktowanie",
+  "5fd3e9d8430ef53c": "W kolejce",
+  "a9e031c872daac6b": "Kończenie…",
+  "56391a1b6cf491de": "Edycja",
+  "d87e7a2bb3c542f4": "Testowanie",
+  "2d84f2abd5fe5225": "Plan gotowy",
+  "958b3266afb45674": "Ukończono"
 }

@@ -4,7 +4,7 @@ Unofficial, personal Android-focused fork of [T3 Code](https://github.com/pingdo
 
 - **App Name:** Code Chat
 - **Android Package:** `com.decio.codechat`
-- **Current Release:** `2.6.45` (`versionCode: 45`)
+- **Current Release:** `2.6.51` (`versionCode: 51`)
 - **Branch:** `android/conversation`
 - **GitHub Fork (`origin`):** `https://github.com/deciocrytek/code-chat`
 - **Upstream (`upstream`):** `https://github.com/pingdotgg/t3code`

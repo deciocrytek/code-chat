@@ -12374,6 +12374,7 @@
   "81ac12f0b3713148": "terminal",
   "88798c2afff03782": "maths",
   "0d2a58ed73700173": "appels d’outils dans la discussion",
+  "65dfcb1bff6e3984": "afficher les appels d’outils",
   "7331944dae58b32c": "masquer les appels d’outils",
   "fd51ab16d2e59566": "commandes modifications recherches",
   "e80fbd234b8cb902": "journal de travail",
@@ -14514,5 +14515,13 @@
     "Maintenez le doigt sur un espace vide de l’écran d’accueil, touchez Widgets et ajoutez Custom Widget de T3 Code. Choisissez ensuite « ",
     ["title"],
     " »."
-  ]
+  ],
+  "a400c4040bb2a105": "Approbation",
+  "737aab20b0e87c50": "Compactage",
+  "5fd3e9d8430ef53c": "En attente",
+  "a9e031c872daac6b": "Finalisation…",
+  "56391a1b6cf491de": "Modification",
+  "d87e7a2bb3c542f4": "Tests",
+  "2d84f2abd5fe5225": "Plan prêt",
+  "958b3266afb45674": "Terminé"
 }

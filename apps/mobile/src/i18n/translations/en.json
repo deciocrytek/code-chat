@@ -12123,6 +12123,7 @@
   "81ac12f0b3713148": "terminal",
   "88798c2afff03782": "math",
   "0d2a58ed73700173": "tool calls in chat",
+  "65dfcb1bff6e3984": "show tool calls",
   "7331944dae58b32c": "hide tool calls",
   "fd51ab16d2e59566": "commands edits searches",
   "e80fbd234b8cb902": "work log",
@@ -14236,5 +14237,13 @@
     "Touch and hold an empty spot on your Home Screen, tap Widgets, and add Custom Widget from T3 Code. Then choose “",
     ["title"],
     "”."
-  ]
+  ],
+  "a400c4040bb2a105": "Approval",
+  "737aab20b0e87c50": "Compacting",
+  "5fd3e9d8430ef53c": "Queued",
+  "a9e031c872daac6b": "Finishing…",
+  "56391a1b6cf491de": "Editing",
+  "d87e7a2bb3c542f4": "Testing",
+  "2d84f2abd5fe5225": "Plan ready",
+  "958b3266afb45674": "Complete"
 }

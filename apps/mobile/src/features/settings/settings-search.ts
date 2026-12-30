@@ -51,6 +51,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`word break`,
     msg({ context: "settings search keyword" })`math`,
     msg({ context: "settings search keyword" })`tool calls in chat`,
+    msg({ context: "settings search keyword" })`show tool calls`,
     msg({ context: "settings search keyword" })`hide tool calls`,
     msg({ context: "settings search keyword" })`commands edits searches`,
     msg({ context: "settings search keyword" })`work log`,
