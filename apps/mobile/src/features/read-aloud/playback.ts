@@ -26,6 +26,12 @@ import {
   requestAndroidTransientAudioFocus,
   subscribeAndroidTransientAudioFocusLoss,
 } from "./androidAudioFocus";
+import {
+  getSystemVoices,
+  hasAndroidSpeechEngine,
+  speakSystemText,
+  stopSystemSpeech,
+} from "./androidSpeech";
 
 function pauseInBackground(settings: ReadAloudSettings) {
   const shouldPause = !settings.backgroundPlayback && AppState.currentState !== "active";
@@ -75,7 +81,7 @@ function systemPlayback(text: string, settings: ReadAloudSettings): SpeechPlayba
       if (Platform.OS === "android") {
         focusHeld = requestAndroidTransientAudioFocus() || focusHeld;
       }
-      Speech.speak(text.slice(start), {
+      speakSystemText(text.slice(start), {
         ...(settings.voice ? { voice: settings.voice } : {}),
         ...(settings.language !== "auto" ? { language: settings.language } : {}),
         rate: settings.speed,
@@ -92,10 +98,20 @@ function systemPlayback(text: string, settings: ReadAloudSettings): SpeechPlayba
             done();
           }
         },
+        onStopped: () => {
+          if (current === generation) {
+            releaseAndroidFocus();
+            done();
+          }
+        },
         onError: (error) => {
           if (current === generation) {
             releaseAndroidFocus();
-            fail(error);
+            fail(
+              error instanceof Error && error.message.trim()
+                ? error
+                : new Error("Could not read this response."),
+            );
           }
         },
       });
@@ -104,7 +120,7 @@ function systemPlayback(text: string, settings: ReadAloudSettings): SpeechPlayba
       if (Platform.OS === "ios") void Speech.pause().catch(fail);
       else {
         generation++;
-        void Speech.stop().catch(fail);
+        void stopSystemSpeech().catch(fail);
         releaseAndroidFocus();
       }
     },
@@ -112,7 +128,7 @@ function systemPlayback(text: string, settings: ReadAloudSettings): SpeechPlayba
   const stopWatching = watchForeground(settings);
   const session = createAudioPlaybackSession(
     player,
-    false,
+    Platform.OS === "android",
     (requested) => {
       if (!requested) readAloudController.pause();
     },
@@ -129,7 +145,7 @@ function systemPlayback(text: string, settings: ReadAloudSettings): SpeechPlayba
       stopFocusLoss();
       session.pause();
       generation++;
-      void Speech.stop().catch(() => {});
+      void stopSystemSpeech().catch(() => {});
       releaseAndroidFocus();
       done();
     },
@@ -195,8 +211,8 @@ export const readAloudController = createReadAloudController(
   async (text, settings, signal, from) => {
     if (settings.provider === "system") {
       const voices =
-        settings.voice || Platform.OS === "android"
-          ? await Speech.getAvailableVoicesAsync().catch(() => [])
+        settings.voice || (Platform.OS === "android" && !hasAndroidSpeechEngine())
+          ? await getSystemVoices().catch(() => [])
           : [];
       signal.throwIfAborted();
       return systemPlayback(text, {

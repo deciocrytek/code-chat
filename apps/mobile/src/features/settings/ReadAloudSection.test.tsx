@@ -61,6 +61,7 @@ vi.mock("react-native", () => ({
     />
   ),
 }));
+vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
 vi.mock("expo-speech", () => ({ getAvailableVoicesAsync: async () => [] }));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({

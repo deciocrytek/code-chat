@@ -2,6 +2,18 @@
 
 All notable changes to the personal Android **Code Chat** fork (`com.decio.codechat`) on top of upstream `pingdotgg/t3code`.
 
+## [2.6.53] - 2027-01-01
+
+### Fixed
+
+- Read Aloud on Android now keeps working after swiping back out of Code Chat and returning later. It stays connected to Android’s speech engine, automatically reconnects if the phone resets it, uses media audio routing instead of forcing speakerphone, and reports an error if the phone’s speech engine cannot start.
+
+## [2.6.52] - 2026-12-30
+
+### Changed
+
+- Completed Android replies now show how long the agent worked beside the timestamp, for example `16:25 · 42s`.
+
 ## [2.6.51] - 2026-12-26
 
 ### Changed

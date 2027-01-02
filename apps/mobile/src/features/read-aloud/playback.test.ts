@@ -11,7 +11,11 @@ import { readAloudController } from "./playback";
 const androidAudioFocusMock = vi.hoisted(() => ({
   requestTransientAudioFocus: vi.fn(() => true),
   abandonTransientAudioFocus: vi.fn(),
-  addListener: vi.fn(() => ({ remove: vi.fn() })),
+  addListener: vi.fn(
+    (_eventName?: string, _listener?: (event: Record<string, unknown>) => void) => ({
+      remove: vi.fn(),
+    }),
+  ),
 }));
 
 vi.mock("expo", () => ({
@@ -412,5 +416,80 @@ it("reads an iOS stream again from the current word at a new speed", async () =>
   } finally {
     unsubscribe();
     readAloudController.stop();
+  }
+});
+
+it("uses the native Android speech engine when available and surfaces its errors", async () => {
+  using _os = vi.spyOn(Platform, "OS", "get").mockReturnValue("android");
+  const listeners = new Map<string, (event: Record<string, unknown>) => void>();
+  let spokenId = "";
+  const nativeSpeech = androidAudioFocusMock as typeof androidAudioFocusMock & {
+    getSpeechVoices?: ReturnType<typeof vi.fn>;
+    speakText?: ReturnType<typeof vi.fn>;
+    stopSpeech?: ReturnType<typeof vi.fn>;
+  };
+  nativeSpeech.getSpeechVoices = vi.fn(async () => []);
+  nativeSpeech.speakText = vi.fn(async (id: string) => {
+    spokenId = id;
+  });
+  nativeSpeech.stopSpeech = vi.fn(async () => {});
+  const previousAddListener = androidAudioFocusMock.addListener.getMockImplementation();
+  androidAudioFocusMock.addListener.mockImplementation(
+    (eventName?: string, listener?: (event: Record<string, unknown>) => void) => {
+      if (eventName && listener) listeners.set(eventName, listener);
+      return {
+        remove: vi.fn(() => {
+          if (eventName) listeners.delete(eventName);
+        }),
+      };
+    },
+  );
+  vi.mocked(setAudioModeAsync).mockClear();
+  try {
+    const run = readAloudController.start("android-native", "Read this aloud", {
+      ...DEFAULT_READ_ALOUD_SETTINGS,
+      provider: "system",
+      voice: "",
+    });
+    await vi.waitFor(() => {
+      expect(nativeSpeech.speakText).toHaveBeenCalledWith(
+        expect.stringMatching(/^android-tts-/),
+        "Read this aloud.",
+        null,
+        null,
+        1,
+      );
+    });
+    expect(setAudioModeAsync).not.toHaveBeenCalled();
+    listeners.get("onSpeechDone")?.({ id: spokenId });
+    await run;
+    expect(readAloudController.getSnapshot().status).toBe("idle");
+
+    const failing = readAloudController.start("android-native-err", "Fail this", {
+      ...DEFAULT_READ_ALOUD_SETTINGS,
+      provider: "system",
+      voice: "",
+    });
+    await vi.waitFor(() => {
+      expect(nativeSpeech.speakText).toHaveBeenCalledTimes(2);
+    });
+    listeners.get("onSpeechError")?.({
+      id: spokenId,
+      message: "Android text-to-speech could not start.",
+    });
+    await failing;
+    expect(readAloudController.getSnapshot()).toEqual({
+      id: "android-native-err",
+      status: "error",
+      error: "Android text-to-speech could not start.",
+    });
+  } finally {
+    readAloudController.stop();
+    delete nativeSpeech.getSpeechVoices;
+    delete nativeSpeech.speakText;
+    delete nativeSpeech.stopSpeech;
+    if (previousAddListener)
+      androidAudioFocusMock.addListener.mockImplementation(previousAddListener);
+    else androidAudioFocusMock.addListener.mockImplementation(() => ({ remove: vi.fn() }));
   }
 });

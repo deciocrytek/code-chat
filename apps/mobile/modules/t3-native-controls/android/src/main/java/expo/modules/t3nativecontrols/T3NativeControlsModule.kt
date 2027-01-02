@@ -28,6 +28,8 @@ import kotlinx.coroutines.withContext
 class T3NativeControlsModule : Module() {
   private val recordingChanged: () -> Unit = { sendEvent("onChatRecordingChanged", emptyMap<String, Any>()) }
   private var filePreviewPromise: Promise? = null
+  private val speechLock = Any()
+  private var speechEngine: AndroidSpeechEngine? = null
   private val audioFocusLock = Any()
   private var transientFocusHeld = false
   private var transientFocusRequest: AudioFocusRequest? = null
@@ -48,7 +50,16 @@ class T3NativeControlsModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("T3NativeControls")
 
-    Events("onTransientAudioFocusLoss", "onSendGhostFinished", "onChatRecordingChanged")
+    Events(
+      "onTransientAudioFocusLoss",
+      "onSendGhostFinished",
+      "onChatRecordingChanged",
+      "onSpeechStarted",
+      "onSpeechBoundary",
+      "onSpeechDone",
+      "onSpeechStopped",
+      "onSpeechError",
+    )
 
     OnCreate { ChatRecordingService.onChange = recordingChanged }
 
@@ -192,9 +203,78 @@ class T3NativeControlsModule : Module() {
       abandonTransientAudioFocus()
     }
 
+    AsyncFunction("getSpeechVoices") { promise: Promise ->
+      val engine = getOrCreateSpeechEngine()
+      if (engine == null) {
+        promise.resolve(emptyList<Map<String, Any>>())
+        return@AsyncFunction
+      }
+      engine.getVoices { voices ->
+        promise.resolve(voices.map { it.toMap() })
+      }
+    }
+
+    AsyncFunction("speakText") { id: String, text: String, voice: String?, language: String?, rate: Double? ->
+      val engine = getOrCreateSpeechEngine()
+      if (engine == null) {
+        sendEvent(
+          "onSpeechError",
+          mapOf("id" to id, "message" to "Android text-to-speech is unavailable right now."),
+        )
+        return@AsyncFunction
+      }
+      engine.speak(id, text, voice, language, rate?.toFloat())
+    }
+
+    AsyncFunction("stopSpeech") {
+      synchronized(speechLock) { speechEngine }?.stop()
+    }
+
     OnDestroy {
       if (ChatRecordingService.onChange === recordingChanged) ChatRecordingService.onChange = null
       abandonTransientAudioFocus()
+      val engine = synchronized(speechLock) {
+        val current = speechEngine
+        speechEngine = null
+        current
+      }
+      engine?.shutdown()
+    }
+  }
+
+  private fun getOrCreateSpeechEngine(): AndroidSpeechEngine? {
+    val context = appContext.reactContext ?: return null
+    synchronized(speechLock) {
+      speechEngine?.let { return it }
+      val created = AndroidSpeechEngine(
+        context,
+        object : AndroidSpeechListener {
+          override fun onStarted(id: String) {
+            sendEvent("onSpeechStarted", mapOf("id" to id))
+          }
+
+          override fun onBoundary(id: String, charIndex: Int, charLength: Int) {
+            sendEvent(
+              "onSpeechBoundary",
+              mapOf("id" to id, "charIndex" to charIndex, "charLength" to charLength),
+            )
+          }
+
+          override fun onDone(id: String) {
+            sendEvent("onSpeechDone", mapOf("id" to id))
+          }
+
+          override fun onStopped(id: String, interrupted: Boolean) {
+            sendEvent("onSpeechStopped", mapOf("id" to id, "interrupted" to interrupted))
+          }
+
+          override fun onError(id: String, message: String) {
+            sendEvent("onSpeechError", mapOf("id" to id, "message" to message))
+          }
+        },
+      )
+      speechEngine = created
+      return created
     }
   }
 

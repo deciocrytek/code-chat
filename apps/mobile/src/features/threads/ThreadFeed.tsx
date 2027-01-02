@@ -388,8 +388,10 @@ import { serverEnvironment } from "../../state/server";
 import { useModelMentions } from "../../state/model-mentions";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { composerDocumentAttachmentRecord } from "../../lib/composerContext";
+import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { useQuietThreadStructure } from "../../state/use-thread-detail";
 import {
   environmentThreadDetails,
   environmentThreadShells,
@@ -2336,6 +2338,7 @@ function renderFeedEntry(
     readonly workRowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
     readonly workGroupScrollPositions: Map<string, ThreadWorkGroupScrollPosition>;
     readonly terminalAssistantMessageIds: ReadonlySet<string>;
+    readonly replyDurationByRun: ReadonlyMap<RunId, number>;
     readonly unsettledTurnId: RunId | null;
     readonly compactionLabelsByEntryId: ReadonlyMap<string, { title: string; compacting: string }>;
     readonly locale: string;
@@ -3185,6 +3188,8 @@ function renderFeedEntry(
           iconSize={props.replyActionSize.icon}
         />
       ) : null;
+    const replyDuration =
+      showAssistantMeta && message.runId ? props.replyDurationByRun.get(message.runId) : undefined;
     const enterAnimated = isFreshTimestamp(message.createdAt);
     return (
       <Animated.View
@@ -3256,6 +3261,7 @@ function renderFeedEntry(
             {Platform.OS !== "android" ? speechButton : null}
             <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary android:ml-2">
               {props.formatMessageTime(message.updatedAt)}
+              {replyDuration !== undefined ? ` · ${formatDuration(replyDuration, m)}` : null}
             </Text>
           </View>
         ) : null}
@@ -4591,6 +4597,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const reviewCommentColors = useReviewCommentColors();
   const unsettledTurnId = threadFeedRunIsUnsettled(props.latestRun) ? props.latestRun.runId : null;
+  const runs = useQuietThreadStructure(Platform.OS === "android" ? props.detailRef : null)
+    ?.projection.runs;
+  const replyDurationByRun = useMemo(() => {
+    const durations = new Map<RunId, number>();
+    for (const run of runs ?? []) {
+      if (run.status !== "completed" || !run.startedAt || !run.completedAt) continue;
+      const elapsed =
+        DateTime.toEpochMillis(run.completedAt) - DateTime.toEpochMillis(run.startedAt);
+      if (elapsed > 0) durations.set(run.id, elapsed);
+    }
+    return durations;
+  }, [runs]);
   const compactionLabelsByEntryId = useMemo(
     () => threadFeedCompactionLabels(props.feed, m),
     [props.feed, m],
@@ -4617,6 +4635,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     preparingWorktree: props.preparingWorktree,
     dispatchingMessageId: props.dispatchingMessageId,
     unsettledTurnId,
+    replyDurationByRun,
     copiedRowId,
     expandedWorkGroups,
     expandedWorkRows,
@@ -5545,6 +5564,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             workRowSizing,
             workGroupScrollPositions,
             terminalAssistantMessageIds,
+            replyDurationByRun,
             unsettledTurnId,
             compactionLabelsByEntryId,
             locale,

@@ -42,6 +42,7 @@ import { OpenRouterSignIn } from "./OpenRouterSignIn";
 import { CatalogPicker } from "./CatalogPicker";
 import { runSpeech } from "../voice-input/voiceDestination";
 import { readAloudController } from "../read-aloud/playback";
+import { getSystemVoices } from "../read-aloud/androidSpeech";
 import { useReadAloudSettings } from "../read-aloud/useReadAloudSettings";
 
 export function ReadAloudSection() {
@@ -107,7 +108,7 @@ export function ReadAloudSection() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read installed system voices from the native speech engine.
   useEffect(() => {
     let mounted = true;
-    void Speech.getAvailableVoicesAsync().then(
+    void getSystemVoices().then(
       (value) => {
         if (mounted) setVoices(value);
       },
